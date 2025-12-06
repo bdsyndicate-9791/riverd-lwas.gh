@@ -6,8 +6,8 @@ Riverd LWAS es un servidor de aplicaciones web multi-lenguaje con workers persis
 
 [![Licencia](https://img.shields.io/badge/Licencia-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![C](https://img.shields.io/badge/Hecho%20con-C-blue.svg)](https://en.wikipedia.org/wiki/C_(programming_language))
-[![PHP](https://img.shields.io/badge/Hecho%20con-PHP-blue.svg)](https://www.php.net/)
-[![Python](https://img.shields.io/badge/Hecho%20con-Python-blue.svg)](https://www.python.org/)
+[![PHP](https://img.shields.io/badge/Hecho%20para-PHP-blue.svg)](https://www.php.net/)
+[![Python](https://img.shields.io/badge/Hecho%20para-Python-blue.svg)](https://www.python.org/)
 
 ## Características principales
 
