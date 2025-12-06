@@ -704,10 +704,16 @@ void* handle_connections(void* arg) {
                 // Registrar la respuesta si el nivel es DEBUG
                 if (g_logging_enabled && g_log_level == 0) {  // DEBUG
                     // Hacer una copia del buffer de respuesta para análisis
-                    char *response_log_buffer = malloc(dynamic_response_buffer.size + 1);
+                    size_t response_size = dynamic_response_buffer.size;
+                    if (response_size > g_max_request_size) {
+                        response_size = g_max_request_size;  // Limitar al tamaño máximo configurado
+                    }
+
+                    char *response_log_buffer = malloc(response_size + 1);
                     if (response_log_buffer) {
-                        strncpy(response_log_buffer, http_response->raw_data, dynamic_response_buffer.size);
-                        response_log_buffer[dynamic_response_buffer.size] = '\0';
+                        // Copiar solo la cantidad segura de datos para evitar buffer overflow
+                        strncpy(response_log_buffer, http_response->raw_data, response_size);
+                        response_log_buffer[response_size] = '\0';
 
                         char *response_saveptr;
                         char *first_response_line = strtok_r(response_log_buffer, "\r\n", &response_saveptr);

@@ -47,3 +47,27 @@
 - Cumplimiento del objetivo de establecer límites estrictos en el tamaño máximo de solicitudes HTTP
 - Reutilización de código existente mediante función wrapper para evitar duplicación
 - Resolución de warnings relacionados con comparaciones entre tipos con diferente signo
+
+### Optimización 2: Gestión de Recursos y Memoria
+- **Prioridad:** Alta
+- **Complejidad:** Baja
+
+#### Cambios realizados:
+
+1. **Validación de tamaño antes de copiar datos en logging**
+   - Implementada verificación del tamaño de respuesta antes de la asignación de memoria
+   - Limitación del tamaño copiado al valor máximo configurado a través de `g_max_request_size`
+   - Uso seguro de `strncpy` con tamaño controlado para prevenir buffer overflows
+
+2. **Prevenir desbordamientos de buffer**
+   - Asegurar que el tamaño copiado no exceda el tamaño del buffer destino
+   - Verificación explícita de límites configurados para protección adicional
+
+#### Archivos modificados:
+- `riverd.c`: Sección de logging de respuesta en la función `handle_connections` modificada para incluir validaciones de tamaño y copia segura
+
+#### Resultados:
+- Prevención de posibles buffer overflows en la sección de logging
+- Mejora en la seguridad y estabilidad del servidor
+- Cumplimiento del objetivo de validar los tamaños antes de copiar datos
+- Implementación segura de operaciones de copia de cadenas

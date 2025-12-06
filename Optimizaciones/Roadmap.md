@@ -9,6 +9,7 @@ Cada optimización se evalúa según su complejidad de implementación (Baja, Me
 ## Fase 1: Optimizaciones de Alta Prioridad y Baja Complejidad
 
 ### 1. Validación y Seguridad de Solicitudes
+- **Estado:** ✅ COMPLETADO
 - **Prioridad:** Alta
 - **Complejidad:** Baja
 - **Descripción:** Establecer límites estrictos en el tamaño máximo de solicitudes HTTP
@@ -17,8 +18,14 @@ Cada optimización se evalúa según su complejidad de implementación (Baja, Me
   - Agregar verificación de tamaño en `recv()` en la función `handle_connections`
   - Implementar límites configurables para el tamaño de solicitudes
   - Validar la longitud del encabezado `Content-Length` antes de leer el cuerpo
+- **Implementación:**
+  - Recibir datos en bloques con verificación de tamaño total
+  - Uso de variable global `g_max_request_size` para límites configurables
+  - Validación de `Content-Length` usando función wrapper `strcasestr_public`
+  - Responder con `HTTP 413 Payload Too Large` para solicitudes que exceden límites
 
 ### 2. Gestión de Recursos y Memoria
+- **Estado:** ✅ COMPLETADO
 - **Prioridad:** Alta
 - **Complejidad:** Baja
 - **Descripción:** Validación de tamaños antes de copiar datos en el logging
@@ -27,6 +34,10 @@ Cada optimización se evalúa según su complejidad de implementación (Baja, Me
   - Revisar todas las operaciones de copia de cadenas en la función `handle_connections`
   - Usar funciones seguras como `strncpy` en lugar de `strcpy`
   - Validar los tamaños de buffers antes de la copia de datos
+- **Implementación:**
+  - Verificación del tamaño de respuesta antes de la asignación de memoria
+  - Limitación del tamaño copiado al valor máximo configurado (g_max_request_size)
+  - Uso seguro de strncpy con tamaño controlado
 
 ---
 
@@ -105,8 +116,8 @@ Cada optimización se evalúa según su complejidad de implementación (Baja, Me
 ## Timeline Estimado
 
 ### Fase 1 (Semana 1-2)
-- Validación y Seguridad de Solicitudes
-- Gestión de Recursos y Memoria
+- ✅ Validación y Seguridad de Solicitudes [COMPLETADO]
+- ✅ Gestión de Recursos y Memoria [COMPLETADO]
 
 ### Fase 2 (Semana 3-4)
 - Sistema de Logging
