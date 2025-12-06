@@ -1,0 +1,59 @@
+# Archivos compilados
+phpwkd
+*.o
+*.so
+*.a
+*.dylib
+*.dll
+
+# Archivos temporales del sistema
+*~
+*.tmp
+*.log
+/tmp/
+/Logs/
+
+# Archivos de configuración personales
+*.ini.local
+server_config.ini.local
+
+# Archivos de desarrollo
+.DS_Store
+Thumbs.db
+
+# Archivos de backup
+*.bak
+*.backup
+*~
+
+# Archivos de edición de texto
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Archivos de logs
+*.log
+logs/
+log/
+
+# Archivos de builds temporales
+build/
+dist/
+*.out
+
+# Archivos específicos de PHP
+vendor/
+composer.lock
+
+# Archivos específicos de C/C++
+*.dSYM/
+*.pdb
+*.obj
+*.ilk
+*.iobj
+*.ipdb
+*.tlog
+*.exp
+*.lib
+*.gch

@@ -1,93 +1,130 @@
-# Riverd-lwas
+# Riverd LWAS - Linux WEB Application Server
 
+Riverd LWAS es un servidor de aplicaciones web multi-lenguaje con workers persistentes y efímeros, escrito en C. Permite manejar solicitudes HTTP de manera eficiente mediante un sistema de workers que pueden ejecutar diferentes lenguajes de programación.
 
+![Riverd LWAS Arquitectura](LWAS/riverdLWAS2.png)
 
-## Getting started
+## Características principales
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **Soporte multi-lenguaje**: Puede ejecutar workers en cualquier lenguaje que implemente el protocolo de comunicación definido
+- **Workers persistentes y efímeros**: El sistema puede gestionar ambos tipos de workers para diferentes escenarios de uso
+- **Workers persistentes**: Los workers se mantienen en ejecución para procesar múltiples solicitudes, reduciendo el overhead de creación de procesos
+- **Workers efímeros**: Workers que se ejecutan por una sola solicitud y luego se cierran, útil para aplicaciones que no necesitan persistencia
+- **Gestión automática de workers**: El servidor monitorea y recrea workers si fallan o se cierran inesperadamente
+- **Soporte para HTTP/1.1 y HTTP/2**: Puede manejar solicitudes de diferentes versiones del protocolo HTTP
+- **Sistema de logging configurable**: Permite registrar eventos, errores y solicitudes en diferentes niveles
+- **Configuración flexible**: Se puede configurar mediante archivo INI o parámetros de línea de comandos
+- **Límites de recursos**: Control de conexiones simultáneas y por IP, timeouts configurables
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Arquitectura
 
-## Add your files
+El sistema está compuesto por:
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+- **Servidor maestro (riverd.c)**: Coordina la creación de workers, acepta conexiones de clientes y distribuye las solicitudes entre los workers disponibles
+- **Workers**: Procesos secundarios que ejecutan la lógica de la aplicación y procesan las solicitudes HTTP
+- **Capa de comunicación**: Gestiona la comunicación entre el servidor maestro y los workers mediante socketpairs
+- **Sistema de protocolos**: Maneja el enrutamiento y adaptación de solicitudes/responses HTTP
+- **Sistema de logging**: Registra eventos del sistema
+- **Sistema de control de recursos**: Gestiona límites de conexión y otros recursos
 
+## Instalación y compilación
+
+Para compilar Riverd LWAS:
+
+```bash
+make
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/bytedogssyndicate1/riverd-lwas.git
-git branch -M main
-git push -uf origin main
+
+O usando el script de compilación:
+
+```bash
+./build.sh
 ```
 
-## Integrate with your tools
+## Uso
 
-* [Set up project integrations](https://gitlab.com/bytedogssyndicate1/riverd-lwas/-/settings/integrations)
+### Opciones de ejecución
 
-## Collaborate with your team
+El servidor puede iniciarse con diferentes configuraciones:
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+./riverd [-c config_file] [puerto] [ruta_worker] [num_workers]
+```
 
-## Test and Deploy
+Donde:
+- `-c config_file`: Ruta al archivo de configuración (por defecto: server_config.ini)
+- `puerto`: Puerto para escuchar (por defecto: 8080)
+- `ruta_worker`: Ruta al script del worker (por defecto: simple_php_worker.php)
+- `num_workers`: Número de workers a usar ('auto' para núcleos del sistema, por defecto: auto)
 
-Use the built-in continuous integration in GitLab.
+### Ejemplos de uso
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```bash
+# Puerto 8080, worker por defecto, workers automáticos
+./riverd
 
-***
+# Puerto 8080, worker por defecto, workers automáticos, con config personalizado
+./riverd -c my_config.ini
 
-# Editing this README
+# Puerto 9000, worker por defecto, workers automáticos
+./riverd 9000
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# Puerto 9000, worker personalizado, workers automáticos
+./riverd 9000 my_app_worker.php
 
-## Suggestions for a good README
+# Puerto 9000, worker personalizado, 8 workers
+./riverd 9000 my_app_worker.php 8
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+# Puerto 9000, worker personalizado, workers según núcleos
+./riverd 9000 my_app_worker.php auto
 
-## Name
-Choose a self-explaining name for your project.
+# Puerto 9000, worker personalizado, 8 workers, con config personalizado
+./riverd -c my_config.ini 9000 my_app_worker.php 8
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Configuración
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+El sistema puede configurarse mediante un archivo INI con las siguientes secciones:
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Sección [server]
+- `port`: Puerto en el que escuchará el servidor
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### Sección [workers]
+- `num_workers`: Número de workers a crear (0 para usar número de núcleos del sistema)
+- `binary_path`: Ruta al binario del lenguaje (por ejemplo, `/usr/bin/php`)
+- `worker_path`: Ruta al archivo del worker (por ejemplo, `simple_php_worker.php`)
+- `binary_flags`: Flags adicionales para el binario del lenguaje
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### Sección [logging]
+- `enabled`: 1 para habilitar logging, 0 para deshabilitar
+- `log_file`: Ruta al archivo de log (por defecto: `/tmp/phpwkd.log`)
+- `level`: Nivel de logging (debug, info, warn, error)
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Sección [limits]
+- `max_connections`: Número máximo de conexiones simultáneas (0 para ilimitado)
+- `client_timeout`: Timeout en segundos para conexiones de clientes (por defecto: 30)
+- `connections_per_ip`: Máximo número de conexiones por IP (0 para ilimitado)
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### Sección [http]
+- `supported_versions`: Versiones HTTP soportadas (por ejemplo, "1.1,2.0")
+- `keep_alive`: 1 para habilitar keep-alive, 0 para deshabilitar
+- `max_requests_per_connection`: Número máximo de solicitudes por conexión keep-alive
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Protocolo de comunicación
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+El servidor comunica con los workers usando socketpairs de Unix. Los workers deben implementar el protocolo de comunicación para recibir solicitudes HTTP y devolver respuestas HTTP válidas.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## Seguridad
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+- El sistema incluye validación de rutas seguras para prevenir directory traversal
+- Se verifica la validez de las solicitudes HTTP antes de procesarlas
+- Control de recursos para prevenir consumo excesivo
 
-## License
-For open source projects, say how it is licensed.
+## Autor
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Benjamin Sanchez Cardenas  
+Email: bsanchezcardenas@gmail.com
+
+## Licencia
+
+Apache 2.0
