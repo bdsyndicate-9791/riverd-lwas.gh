@@ -38,8 +38,12 @@
 
 #### Archivos modificados:
 - `riverd.c`: Función `handle_connections` modificada para incluir todas las validaciones de tamaño y seguridad
+- `communication_layer.h`: Se agregó prototipo para la función wrapper pública `strcasestr_public`
+- `communication_layer.c`: Se implementó la función wrapper `strcasestr_public` que reutiliza la función existente `strcasestr_custom`
 
 #### Resultados:
 - Mejor protección contra ataques de denegación de servicio por solicitudes grandes
 - Incremento en la seguridad y estabilidad del servidor
 - Cumplimiento del objetivo de establecer límites estrictos en el tamaño máximo de solicitudes HTTP
+- Reutilización de código existente mediante función wrapper para evitar duplicación
+- Resolución de warnings relacionados con comparaciones entre tipos con diferente signo
