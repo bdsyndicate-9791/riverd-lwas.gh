@@ -1,130 +1,187 @@
 # Riverd LWAS - Linux WEB Application Server
 
-Riverd LWAS es un servidor de aplicaciones web multi-lenguaje con workers persistentes y efímeros, escrito en C. Permite manejar solicitudes HTTP de manera eficiente mediante un sistema de workers que pueden ejecutar diferentes lenguajes de programación.
+Riverd LWAS is a multi-language web application server with persistent and ephemeral workers, written in C. It efficiently handles HTTP requests through a worker system that can execute different programming languages.
 
-![Riverd LWAS Arquitectura](LWAS/riverdLWAS2.png)
+![Riverd LWAS Architecture](LWAS/riverdLWAS2.png)
 
-## Características principales
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![C](https://img.shields.io/badge/Made%20with-C-blue.svg)](https://en.wikipedia.org/wiki/C_(programming_language))
+[![PHP](https://img.shields.io/badge/Made%20with-PHP-blue.svg)](https://www.php.net/)
+[![Python](https://img.shields.io/badge/Made%20with-Python-blue.svg)](https://www.python.org/)
 
-- **Soporte multi-lenguaje**: Puede ejecutar workers en cualquier lenguaje que implemente el protocolo de comunicación definido
-- **Workers persistentes y efímeros**: El sistema puede gestionar ambos tipos de workers para diferentes escenarios de uso
-- **Workers persistentes**: Los workers se mantienen en ejecución para procesar múltiples solicitudes, reduciendo el overhead de creación de procesos
-- **Workers efímeros**: Workers que se ejecutan por una sola solicitud y luego se cierran, útil para aplicaciones que no necesitan persistencia
-- **Gestión automática de workers**: El servidor monitorea y recrea workers si fallan o se cierran inesperadamente
-- **Soporte para HTTP/1.1 y HTTP/2**: Puede manejar solicitudes de diferentes versiones del protocolo HTTP
-- **Sistema de logging configurable**: Permite registrar eventos, errores y solicitudes en diferentes niveles
-- **Configuración flexible**: Se puede configurar mediante archivo INI o parámetros de línea de comandos
-- **Límites de recursos**: Control de conexiones simultáneas y por IP, timeouts configurables
+Documentation is also available in [Spanish (Español)](README-ES.md).
 
-## Arquitectura
+## Main Features
 
-El sistema está compuesto por:
+- **Multi-language support**: Can execute workers in any language that implements the defined communication protocol
+- **Persistent and ephemeral workers**: The system can manage both types of workers for different usage scenarios
+- **Persistent workers**: Workers remain running to process multiple requests, reducing process creation overhead
+- **Ephemeral workers**: Workers that run for a single request and then close, useful for applications that don't need persistence
+- **Automatic worker management**: The server monitors and recreates workers if they fail or close unexpectedly
+- **Support for HTTP/1.1 and HTTP/2**: Can handle requests from different versions of the HTTP protocol
+- **Configurable logging system**: Allows registering events, errors, and requests at different levels
+- **Flexible configuration**: Can be configured via INI file or command-line parameters
+- **Resource limits**: Control of simultaneous connections and per IP, configurable timeouts
 
-- **Servidor maestro (riverd.c)**: Coordina la creación de workers, acepta conexiones de clientes y distribuye las solicitudes entre los workers disponibles
-- **Workers**: Procesos secundarios que ejecutan la lógica de la aplicación y procesan las solicitudes HTTP
-- **Capa de comunicación**: Gestiona la comunicación entre el servidor maestro y los workers mediante socketpairs
-- **Sistema de protocolos**: Maneja el enrutamiento y adaptación de solicitudes/responses HTTP
-- **Sistema de logging**: Registra eventos del sistema
-- **Sistema de control de recursos**: Gestiona límites de conexión y otros recursos
+## Architecture
 
-## Instalación y compilación
+The system is composed of:
 
-Para compilar Riverd LWAS:
+- **Master server (riverd.c)**: Coordinates worker creation, accepts client connections, and distributes requests among available workers
+- **Workers**: Secondary processes that execute application logic and process HTTP requests
+- **Communication layer**: Manages communication between master server and workers via socketpairs
+- **Protocol system**: Handles routing and adaptation of HTTP requests/responses
+- **Logging system**: Records system events
+- **Resource control system**: Manages connection limits and other resources
+
+## Installation and Compilation
+
+To compile Riverd LWAS:
 
 ```bash
 make
 ```
 
-O usando el script de compilación:
+Or using the build script:
 
 ```bash
 ./build.sh
 ```
 
-## Uso
+## Usage
 
-### Opciones de ejecución
+### Execution Options
 
-El servidor puede iniciarse con diferentes configuraciones:
+The server can be started with different configurations:
 
 ```bash
-./riverd [-c config_file] [puerto] [ruta_worker] [num_workers]
+./riverd [-c config_file] [port] [worker_path] [num_workers]
 ```
 
-Donde:
-- `-c config_file`: Ruta al archivo de configuración (por defecto: server_config.ini)
-- `puerto`: Puerto para escuchar (por defecto: 8080)
-- `ruta_worker`: Ruta al script del worker (por defecto: simple_php_worker.php)
-- `num_workers`: Número de workers a usar ('auto' para núcleos del sistema, por defecto: auto)
+Where:
+- `-c config_file`: Path to configuration file (default: server_config.ini)
+- `port`: Port to listen on (default: 8080)
+- `worker_path`: Path to worker script (default: simple_php_worker.php)
+- `num_workers`: Number of workers to use ('auto' for system cores, default: auto)
 
-### Ejemplos de uso
+### Usage Examples
 
 ```bash
-# Puerto 8080, worker por defecto, workers automáticos
+# Port 8080, default worker, automatic workers
 ./riverd
 
-# Puerto 8080, worker por defecto, workers automáticos, con config personalizado
+# Port 8080, default worker, automatic workers, with custom config
 ./riverd -c my_config.ini
 
-# Puerto 9000, worker por defecto, workers automáticos
+# Port 9000, default worker, automatic workers
 ./riverd 9000
 
-# Puerto 9000, worker personalizado, workers automáticos
+# Port 9000, custom worker, automatic workers
 ./riverd 9000 my_app_worker.php
 
-# Puerto 9000, worker personalizado, 8 workers
+# Port 9000, custom worker, 8 workers
 ./riverd 9000 my_app_worker.php 8
 
-# Puerto 9000, worker personalizado, workers según núcleos
+# Port 9000, custom worker, workers according to cores
 ./riverd 9000 my_app_worker.php auto
 
-# Puerto 9000, worker personalizado, 8 workers, con config personalizado
+# Port 9000, custom worker, 8 workers, with custom config
 ./riverd -c my_config.ini 9000 my_app_worker.php 8
 ```
 
-## Configuración
+## Configuration
 
-El sistema puede configurarse mediante un archivo INI con las siguientes secciones:
+The system can be configured via an INI file with the following sections:
 
-### Sección [server]
-- `port`: Puerto en el que escuchará el servidor
+### Section [server]
+- `port`: Port on which the server will listen
 
-### Sección [workers]
-- `num_workers`: Número de workers a crear (0 para usar número de núcleos del sistema)
-- `binary_path`: Ruta al binario del lenguaje (por ejemplo, `/usr/bin/php`)
-- `worker_path`: Ruta al archivo del worker (por ejemplo, `simple_php_worker.php`)
-- `binary_flags`: Flags adicionales para el binario del lenguaje
+### Section [workers]
+- `num_workers`: Number of workers to create (0 to use system cores)
+- `binary_path`: Path to language binary (for example, `/usr/bin/php`)
+- `worker_path`: Path to worker file (for example, `simple_php_worker.php`)
+- `binary_flags`: Additional flags for the language binary
 
-### Sección [logging]
-- `enabled`: 1 para habilitar logging, 0 para deshabilitar
-- `log_file`: Ruta al archivo de log (por defecto: `/tmp/phpwkd.log`)
-- `level`: Nivel de logging (debug, info, warn, error)
+### Section [logging]
+- `enabled`: 1 to enable logging, 0 to disable
+- `log_file`: Path to log file (default: `/tmp/phpwkd.log`)
+- `level`: Logging level (debug, info, warn, error)
 
-### Sección [limits]
-- `max_connections`: Número máximo de conexiones simultáneas (0 para ilimitado)
-- `client_timeout`: Timeout en segundos para conexiones de clientes (por defecto: 30)
-- `connections_per_ip`: Máximo número de conexiones por IP (0 para ilimitado)
+### Section [limits]
+- `max_connections`: Maximum number of simultaneous connections (0 for unlimited)
+- `client_timeout`: Timeout in seconds for client connections (default: 30)
+- `connections_per_ip`: Maximum number of connections per IP (0 for unlimited)
 
-### Sección [http]
-- `supported_versions`: Versiones HTTP soportadas (por ejemplo, "1.1,2.0")
-- `keep_alive`: 1 para habilitar keep-alive, 0 para deshabilitar
-- `max_requests_per_connection`: Número máximo de solicitudes por conexión keep-alive
+### Section [http]
+- `supported_versions`: Supported HTTP versions (for example, "1.1,2.0")
+- `keep_alive`: 1 to enable keep-alive, 0 to disable
+- `max_requests_per_connection`: Maximum number of requests per keep-alive connection
 
-## Protocolo de comunicación
+## Communication Protocol
 
-El servidor comunica con los workers usando socketpairs de Unix. Los workers deben implementar el protocolo de comunicación para recibir solicitudes HTTP y devolver respuestas HTTP válidas.
+The server communicates with workers using Unix socketpairs. Workers must implement the communication protocol to receive HTTP requests and return valid HTTP responses.
 
-## Seguridad
+## Ephemeral Configuration Examples and Workers
 
-- El sistema incluye validación de rutas seguras para prevenir directory traversal
-- Se verifica la validez de las solicitudes HTTP antes de procesarlas
-- Control de recursos para prevenir consumo excesivo
+In the `ephemeral/**` directory you will find configuration examples and ephemeral workers in Python and PHP:
 
-## Autor
+- `ephemeral/`: Contains configuration files for ephemeral workers
+  - `ephemeral_config.ini`: Example configuration for an ephemeral worker in PHP
+  - `ephemeral_python_config.ini`: Example configuration for an ephemeral worker in Python
+- `ephemeral/worker/`: Contains the ephemeral worker files
+  - `ephemeral_worker.php`: Example ephemeral worker in PHP
+  - `ephemeral_python_worker.py`: Example ephemeral worker in Python
 
-Benjamin Sanchez Cardenas  
+These examples show how to implement ephemeral workers that run once per request and then close, which is useful for applications that don't need persistence and require total isolation between requests.
+
+## BlackCoffee Framework for Riverd LWAS
+
+The `framework/**` directory contains the BlackCoffee framework, a high-performance PHP framework specifically designed to work with Riverd LWAS. This framework allows creating high-performance web applications leveraging persistent PHP workers.
+
+### Framework Features
+
+- **Flexible routing**: Supports routes with parameters and constraints
+- **Middleware**: Middleware system for authentication, logging, etc.
+- **Controllers**: Controller-based structure for organizing business logic
+- **Request/response management**: Complete API for manipulating HTTP requests and responses
+- **High performance**: Leverages the server's persistent workers
+- **Enhanced security**: Input validation and sanitization to prevent header injection, XSS, and other attacks
+- **State cleaning**: Prevents information leaks between requests in persistent workers
+
+### Framework Structure
+
+- `framework/Core/`: Contains the main framework classes
+  - `Server.php`: Main server class
+  - `Controller.php`: Base class for controllers
+- `framework/Http/`: Classes for HTTP request and response handling
+  - `HttpRequest.php`: Class for handling HTTP requests
+  - `HttpResponse.php`: Class for handling HTTP responses
+- `framework/Routing/`: Routing system
+  - `Router.php`: Routing system with support for parameterized routes
+- `framework/Middleware/`: Middleware components
+  - `Middleware.php`: Base class for middlewares
+  - `AuthMiddleware.php`: Example authentication middleware
+- `framework/docs/`: Detailed framework documentation
+  - `Routing.md`: Routing module documentation
+  - `HttpRequest_HttpResponse.md`: Request and response documentation
+- `framework/`: Main files
+  - `PHPPWKF.php`: Main framework file (renamed as BlackCoffee)
+  - `composer.json`: Dependencies handling configuration
+  - `CHANGELOG.md`: Change log and framework evolution
+
+The BlackCoffee framework is ideal for creating high-performance PHP applications that integrate with Riverd LWAS, allowing to take full advantage of the server's persistent and ephemeral workers architecture.
+
+## Security
+
+- The system includes secure path validation to prevent directory traversal
+- The validity of HTTP requests is verified before processing
+- Resource control to prevent excessive consumption
+
+## Author
+
+Benjamin Sanchez Cardenas
 Email: bsanchezcardenas@gmail.com
 
-## Licencia
+## License
 
 Apache 2.0
