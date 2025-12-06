@@ -438,24 +438,122 @@ void* handle_connections(void* arg) {
             set_socket_timeout(client_socket, g_client_timeout);
         }
 
-        // Recibir solicitud HTTP del cliente
+        // Recibir solicitud HTTP del cliente con verificación de tamaño
         char request_buffer[BUFFER_SIZE];
-        ssize_t bytes_read = recv(client_socket, request_buffer, BUFFER_SIZE - 1, 0);
-        if (bytes_read <= 0) {
-            if (g_logging_enabled) {
-                write_log(2, "Error al recibir datos del cliente: %s", strerror(errno));
+        ssize_t bytes_read = 0;
+        ssize_t total_bytes = 0;
+
+        // Establecer el tamaño máximo para la solicitud basado en la configuración
+        size_t max_request_size = g_max_request_size;
+        if (max_request_size == 0 || max_request_size > BUFFER_SIZE - 1) {
+            max_request_size = BUFFER_SIZE - 1;  // Usar el tamaño del buffer como límite máximo
+        }
+
+        // Recibir datos en bloques hasta encontrar el final de los headers (\r\n\r\n)
+        // o hasta alcanzar el límite máximo de tamaño de solicitud
+        int headers_complete = 0;
+        while ((size_t)total_bytes < max_request_size && !headers_complete) {
+            ssize_t bytes_to_read = (sizeof(request_buffer) - 1) - total_bytes;
+            if (bytes_to_read <= 0) break;
+
+            ssize_t current_read = recv(client_socket, request_buffer + total_bytes,
+                                       bytes_to_read, 0);
+
+            if (current_read <= 0) {
+                if (g_logging_enabled) {
+                    write_log(2, "Error al recibir datos del cliente: %s", strerror(errno));
+                }
+                close(client_socket);
+                // Desregistrar la conexión ya que fue rechazada
+                unregister_connection(client_ip);
+                continue;
             }
+
+            total_bytes += current_read;
+
+            // Verificar si hemos recibido todos los headers (terminados en \r\n\r\n)
+            if (total_bytes >= 4) {
+                char *end_of_headers = strstr(request_buffer, "\r\n\r\n");
+                if (end_of_headers != NULL) {
+                    headers_complete = 1;
+                    end_of_headers += 4; // Apuntar después de \r\n\r\n
+                    size_t headers_size = end_of_headers - request_buffer;
+
+                    // Verificar si hay Content-Length en los headers
+                    char *content_length_header = strcasestr_public(request_buffer, "Content-Length:");
+                    if (content_length_header != NULL) {
+                        // Extraer el valor de Content-Length
+                        content_length_header += 15; // Longitud de "Content-Length:"
+                        while (*content_length_header == ' ' || *content_length_header == '\t') {
+                            content_length_header++;
+                        }
+
+                        int content_length = atoi(content_length_header);
+
+                        // Validar que Content-Length no exceda el límite configurado
+                        if (content_length > (int)g_max_request_size) {
+                            if (g_logging_enabled) {
+                                write_log(2, "Solicitud HTTP rechazada - Content-Length excede límite: %d (máximo: %zu)",
+                                         content_length, g_max_request_size);
+                            }
+                            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
+                                                         "Content-Length: 0\r\n"
+                                                         "Connection: close\r\n"
+                                                         "\r\n";
+                            send(client_socket, error_response, strlen(error_response), 0);
+                            close(client_socket);
+                            // Desregistrar la conexión ya que fue rechazada
+                            unregister_connection(client_ip);
+                            continue;
+                        }
+
+                        // Si ya tenemos todos los datos esperados para el cuerpo
+                        if ((size_t)total_bytes >= headers_size + content_length) {
+                            break; // Hemos recibido toda la solicitud
+                        }
+
+                        // Asegurarse de que no excedamos el tamaño máximo
+                        if (headers_size + content_length > max_request_size) {
+                            if (g_logging_enabled) {
+                                write_log(2, "Solicitud HTTP rechazada - Tamaño total excede límite: %zu",
+                                         headers_size + content_length);
+                            }
+                            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
+                                                         "Content-Length: 0\r\n"
+                                                         "Connection: close\r\n"
+                                                         "\r\n";
+                            send(client_socket, error_response, strlen(error_response), 0);
+                            close(client_socket);
+                            // Desregistrar la conexión ya que fue rechazada
+                            unregister_connection(client_ip);
+                            continue;
+                        }
+                    } else {
+                        // Si no hay Content-Length, asumir que la primera línea es suficiente
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Verificar si excedimos el tamaño máximo
+        if ((size_t)total_bytes >= max_request_size) {
+            if (g_logging_enabled) {
+                write_log(2, "Solicitud HTTP rechazada - tamaño excede límite: %zu", max_request_size);
+            }
+            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
+                                         "Content-Length: 0\r\n"
+                                         "Connection: close\r\n"
+                                         "\r\n";
+            send(client_socket, error_response, strlen(error_response), 0);
             close(client_socket);
             // Desregistrar la conexión ya que fue rechazada
             unregister_connection(client_ip);
             continue;
         }
 
-        // Asegurarse de que el buffer esté terminado en null
-        if (bytes_read >= BUFFER_SIZE) {
-            bytes_read = BUFFER_SIZE - 1;
-        }
-        request_buffer[bytes_read] = '\0';
+        bytes_read = total_bytes;
+        request_buffer[bytes_read] = '\0';  // Asegurar terminación nula
 
         // Validar que sea una solicitud HTTP mínimamente válida (además de la verificación básica)
         if (!is_valid_http_request(request_buffer, bytes_read)) {

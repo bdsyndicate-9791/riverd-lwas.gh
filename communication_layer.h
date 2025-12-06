@@ -83,4 +83,12 @@ void free_communication_result(communication_result_t* result);
  */
 void init_communication_layer();
 
+/**
+ * @brief Función wrapper pública para buscar una subcadena sin distinguir mayúsculas/minúsculas
+ * @param haystack Cadena donde buscar
+ * @param needle Subcadena a buscar
+ * @return Puntero a la posición encontrada o NULL si no se encuentra
+ */
+char* strcasestr_public(const char* haystack, const char* needle);
+
 #endif

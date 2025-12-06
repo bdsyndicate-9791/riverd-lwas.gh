@@ -442,3 +442,8 @@ void free_communication_result(communication_result_t* result) {
         result->error_message = NULL;
     }
 }
+
+// Función wrapper pública para exponer strcasestr_custom
+char* strcasestr_public(const char* haystack, const char* needle) {
+    return strcasestr_custom(haystack, needle);
+}
