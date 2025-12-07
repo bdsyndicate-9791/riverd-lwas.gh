@@ -119,24 +119,37 @@ El sistema puede configurarse mediante un archivo INI con las siguientes seccion
 
 El servidor comunica con los workers usando socketpairs de Unix. Los workers deben implementar el protocolo de comunicación para recibir solicitudes HTTP y devolver respuestas HTTP válidas.
 
-## Ejemplos de configuración y workers efímeros
+## Frameworks Complementarios
 
-En el directorio `ephemeral/**` se encuentran ejemplos de configuración y workers efímeros en Python y PHP:
+Riverd LWAS puede utilizarse con frameworks especializados que facilitan la creación de workers:
 
-- `ephemeral/`: Contiene archivos de configuración para workers efímeros
-  - `ephemeral_config.ini`: Configuración de ejemplo para un worker efímero en PHP
-  - `ephemeral_python_config.ini`: Configuración de ejemplo para un worker efímero en Python
-- `ephemeral/worker/`: Contiene los archivos de worker efímeros
-  - `ephemeral_worker.php`: Worker efímero de ejemplo en PHP
-  - `ephemeral_python_worker.py`: Worker efímero de ejemplo en Python
+### PyBlack Framework - Framework para Python
 
-Estos ejemplos muestran cómo implementar workers efímeros que se ejecutan una sola vez por solicitud y luego se cierran, lo cual es útil para aplicaciones que no necesitan persistencia y requieren un aislamiento total entre solicitudes.
+PyBlack es un framework para crear workers efímeros y persistentes en el servidor Riverd, con soporte completo para routing, middleware, y abstracciones avanzadas.
 
-## Framework BlackCoffee para Riverd LWAS
+#### Características de PyBlack
 
-El directorio `framework/**` contiene el framework BlackCoffee, un framework PHP de alto rendimiento diseñado específicamente para trabajar con Riverd LWAS. Este framework permite crear aplicaciones web de alto rendimiento aprovechando workers PHP persistentes.
+- **Abstracciones completas**: Clases `Request` y `Response` con métodos útiles
+- **Sistema de routing avanzado**: Soporte para rutas con parámetros y diferentes métodos HTTP
+- **Middleware**: Sistema de middleware para procesamiento previo de solicitudes
+- **Parámetros de ruta**: Soporte para rutas con parámetros tipados (por ejemplo, `{user_id:int}`)
+- **Gestión de contenido**: Soporte para JSON, formularios y otros tipos de contenido
+- **Manejo de errores robusto**: Sistema de manejo de errores integrado
 
-### Características del Framework
+#### Componentes de PyBlack (`pyblack/`)
+
+- `advanced_core.py` - Clase principal WorkerFramework con soporte para modos efímero/persistente
+- `request_response.py` - Clases Request y Response con abstracciones completas
+- `router.py` - Sistema de routing avanzado con soporte para parámetros tipados
+- `middleware.py` - Sistema de middleware para procesamiento previo de solicitudes
+- `__init__.py` - Archivo de inicialización del paquete
+- `howto/` - Documentación del uso del framework
+
+### BlackCoffee Framework - Framework para PHP
+
+BlackCoffee es un framework PHP de alto rendimiento diseñado específicamente para trabajar con Riverd LWAS. Este framework permite crear aplicaciones web de alto rendimiento aprovechando workers PHP persistentes.
+
+#### Características del Framework
 
 - **Enrutamiento flexible**: Soporta rutas con parámetros y restricciones
 - **Middleware**: Sistema de middlewares para autenticación, logging, etc.
@@ -146,7 +159,7 @@ El directorio `framework/**` contiene el framework BlackCoffee, un framework PHP
 - **Seguridad mejorada**: Validación y sanitización de entradas para prevenir inyección de cabeceras, XSS y otros ataques
 - **Limpieza de estado**: Previene fugas de información entre solicitudes en workers persistentes
 
-### Estructura del Framework
+#### Estructura del Framework
 
 - `framework/Core/`: Contiene las clases principales del framework
   - `Server.php`: Clase principal del servidor
@@ -167,7 +180,135 @@ El directorio `framework/**` contiene el framework BlackCoffee, un framework PHP
   - `composer.json`: Configuración para el manejo de dependencias
   - `CHANGELOG.md`: Registro de cambios y evolución del framework
 
-El framework BlackCoffee es ideal para crear aplicaciones PHP de alto rendimiento que se integren con Riverd LWAS, permitiendo aprovechar al máximo la arquitectura de workers persistentes y efímeros del servidor.
+## Ejemplos de Workers (`python/`)
+
+En el directorio `python/` se encuentran diferentes ejemplos de workers que demuestran las capacidades del framework:
+
+### Workers de Ejemplo (`python/`)
+
+#### 1. Worker Efímero Avanzado
+- **Archivo**: `advanced_ephemeral_worker.py`
+- **Descripción**: Procesa una sola solicitud y termina
+- **Configuración**: `advanced_ephemeral_config.ini`
+
+#### 2. Worker Persistente Avanzado
+- **Archivo**: `advanced_persistent_worker.py`
+- **Descripción**: Mantiene el proceso activo y procesa múltiples solicitudes
+- **Configuración**: `advanced_persistent_config.ini`
+
+#### 3. Ejemplo de API REST
+- **Archivo**: `rest_api_example.py`
+- **Descripción**: Ejemplo completo de API REST con CRUD de usuarios y posts
+- **Configuración**: `rest_api_config.ini`
+
+#### 4. Servicios Persistentes
+- **Archivo**: `persistent_services.py` (versión corregida con responsabilidades separadas)
+- **Descripción**: API completa para productos, usuarios y pedidos
+- **Configuración**: `persistent_services_fixed_config.ini`
+
+## Ejemplos Avanzados (`python/webExample/`)
+
+El directorio `python/webExample/` contiene ejemplos avanzados que demuestran arquitecturas complejas y buenas prácticas de desarrollo:
+
+### Sitio Web en Modo Efímero con Separación de Responsabilidades
+
+- **Descripción**: Aplicación web completa que consume servicios externos
+- **Directorio**: `python/webExample/`
+- **Componentes**:
+  - **Controladores**: Lógica de coordinación de la solicitud/resuesta
+  - **Servicios**: Lógica de negocio y manipulación de datos
+  - **Utilidades**: Funciones de apoyo reutilizables
+  - **Plantillas**: Lógica de presentación y vistas
+  - **Worker Principal**: Enlace de componentes
+
+### Servicios Persistentes con Arquitectura Separada
+
+- **Descripción**: API REST completa con responsabilidades claramente separadas
+- **Ubicación**: `python/webExample/persistent_service/`
+- **Archivo de configuración**: `python/webExample/persistent_services_config.ini`
+- **Componentes**:
+  - **Modelos**: Estructura de datos y acceso a datos
+  - **Controladores**: Lógica de coordinación entre capas HTTP y servicios
+  - **Servicios**: Lógica de negocio y reglas de dominio
+  - **Utilidades**: Componentes de apoyo reutilizables
+
+### Sitio Web en Modo Efímero
+
+- **Descripción**: Aplicación web completa que consume servicios externos
+- **Ubicación**: `python/webExample/`
+- **Archivo de configuración**: `python/webExample/web_example_config.ini`
+- **Componentes**:
+  - **Controladores**: Lógica de coordinación de la solicitud/resuesta
+  - **Servicios**: Lógica de negocio y manipulación de datos
+  - **Utilidades**: Funciones de apoyo reutilizables
+  - **Plantillas**: Lógica de presentación y vistas
+  - **Worker Principal**: Enlace de componentes
+
+### Características de los Ejemplos Avanzados
+
+- **Separación de responsabilidades**: Código bien estructurado y separado por responsabilidades
+- **Reutilización**: Componentes reutilizables en diferentes partes
+- **Facilidad de testing**: Cada componente puede ser probado individualmente
+- **Escalabilidad**: Fácil añadir nuevas funcionalidades
+- **Claridad**: Código más legible y estructurado
+- **Integración**: Comunicación eficiente entre componentes mediante el backend
+
+## Comunicación entre Aplicaciones de Diferentes Modos
+
+Uno de los aspectos más importantes del framework es su capacidad para permitir la comunicación entre aplicaciones que operan en diferentes modos. El directorio `python/webExample/` demuestra esta característica clave:
+
+- **Sitio web efímero** (`python/webExample/`): Aplicación web que opera en modo efímero
+- **Servicios persistentes** (`python/webExample/persistent_service/`): API REST que opera en modo persistente
+- **Puertos diferentes**: El sitio web efímero se ejecuta en el puerto 8084 mientras que los servicios persistentes se ejecutan en el puerto 8085
+- **Comunicación interna**: El sitio web efímero consume servicios del servicio persistente a través de llamadas HTTP realizadas desde su backend
+- **Arquitectura de microservicios**: Demuestra cómo diferentes componentes pueden comunicarse entre sí manteniendo sus propios modos de operación óptimos
+
+Esta arquitectura permite:
+- **Eficiencia**: Workers efímeros para aplicaciones de frontend que no necesitan persistencia
+- **Rendimiento**: Workers persistentes para servicios que ofrecen datos o lógica de negocio
+- **Escalabilidad**: Cada componente puede escalarse independientemente según sus necesidades
+- **Flexibilidad**: Diferentes componentes pueden actualizarse o modificarse sin afectar a otros
+- **Seguridad**: La comunicación ocurre en el backend, manteniendo URLs de servicios internos ocultas al cliente
+
+### Archivos de Configuración
+
+#### Configuraciones Específicas
+- `advanced_ephemeral_config.ini` - Configuración para worker efímero
+- `advanced_persistent_config.ini` - Configuración para worker persistente
+- `rest_api_config.ini` - Configuración para ejemplo de API REST
+- `persistent_services_config.ini` - Configuración para servicios persistentes con responsabilidades separadas
+
+#### Configuración Genérica
+- `pyblack_config.ini` - Archivo de ejemplo genérico que puede usarse como base
+
+## Uso con Riverd
+
+Para usar cualquiera de los workers con Riverd:
+
+```bash
+./riverd -c python/advanced_ephemeral_config.ini
+# o
+./riverd -c python/advanced_persistent_config.ini
+# o
+./riverd -c python/rest_api_config.ini
+# o
+./riverd -c python/webExample/persistent_services_config.ini
+# o
+./riverd -c python/webExample/web_example_config.ini
+```
+
+## Ejemplos de configuración y workers efímeros
+
+En el directorio `ephemeral/**` se encuentran ejemplos de configuración y workers efímeros en Python y PHP:
+
+- `ephemeral/`: Contiene archivos de configuración para workers efímeros
+  - `ephemeral_config.ini`: Configuración de ejemplo para un worker efímero en PHP
+  - `ephemeral_python_config.ini`: Configuración de ejemplo para un worker efímero en Python
+- `ephemeral/worker/`: Contiene los archivos de worker efímeros
+  - `ephemeral_worker.php`: Worker efímero de ejemplo en PHP
+  - `ephemeral_python_worker.py`: Worker efímero de ejemplo en Python
+
+Estos ejemplos muestran cómo implementar workers efímeros que se ejecutan una sola vez por solicitud y luego se cierran, lo cual es útil para aplicaciones que no necesitan persistencia y requieren un aislamiento total entre solicitudes.
 
 ## Seguridad
 
@@ -177,7 +318,7 @@ El framework BlackCoffee es ideal para crear aplicaciones PHP de alto rendimient
 
 ## Autor
 
-Benjamin Sanchez Cardenas  
+Benjamin Sanchez Cardenas
 Email: bsanchezcardenas@gmail.com
 
 ## Licencia

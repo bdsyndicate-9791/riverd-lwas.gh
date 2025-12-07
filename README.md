@@ -1,6 +1,6 @@
 # Riverd LWAS - Linux WEB Application Server
 
-Riverd LWAS is a multi-language web application server with persistent and ephemeral workers, written in C. It efficiently handles HTTP requests through a worker system that can execute different programming languages.
+Riverd LWAS is a multi-language web application server with persistent and ephemeral workers, written in C. It allows efficient handling of HTTP requests through a worker system that can execute different programming languages.
 
 ![Riverd LWAS Architecture](LWAS/riverdLWAS2.png)
 
@@ -9,32 +9,30 @@ Riverd LWAS is a multi-language web application server with persistent and ephem
 [![PHP](https://img.shields.io/badge/Made%20for-PHP-blue.svg)](https://www.php.net/)
 [![Python](https://img.shields.io/badge/Made%20for-Python-blue.svg)](https://www.python.org/)
 
-Documentation is also available in [Spanish (Español)](README-ES.md).
-
 ## Main Features
 
 - **Multi-language support**: Can execute workers in any language that implements the defined communication protocol
 - **Persistent and ephemeral workers**: The system can manage both types of workers for different usage scenarios
-- **Persistent workers**: Workers remain running to process multiple requests, reducing process creation overhead
+- **Persistent workers**: Workers remain in execution to process multiple requests, reducing process creation overhead
 - **Ephemeral workers**: Workers that run for a single request and then close, useful for applications that don't need persistence
 - **Automatic worker management**: The server monitors and recreates workers if they fail or close unexpectedly
 - **Support for HTTP/1.1 and HTTP/2**: Can handle requests from different versions of the HTTP protocol
-- **Configurable logging system**: Allows registering events, errors, and requests at different levels
-- **Flexible configuration**: Can be configured via INI file or command-line parameters
-- **Resource limits**: Control of simultaneous connections and per IP, configurable timeouts
+- **Configurable logging system**: Allows recording events, errors, and requests at different levels
+- **Flexible configuration**: Can be configured through INI file or command-line parameters
+- **Resource limits**: Control of simultaneous and per-IP connections, configurable timeouts
 
 ## Architecture
 
 The system is composed of:
 
 - **Master server (riverd.c)**: Coordinates worker creation, accepts client connections, and distributes requests among available workers
-- **Workers**: Secondary processes that execute application logic and process HTTP requests
-- **Communication layer**: Manages communication between master server and workers via socketpairs
-- **Protocol system**: Handles routing and adaptation of HTTP requests/responses
+- **Workers**: Child processes that execute application logic and process HTTP requests
+- **Communication layer**: Manages communication between master server and workers through socketpairs
+- **Protocol system**: Handles HTTP request/response routing and adaptation
 - **Logging system**: Records system events
 - **Resource control system**: Manages connection limits and other resources
 
-## Installation and Compilation
+## Installation and compilation
 
 To compile Riverd LWAS:
 
@@ -50,7 +48,7 @@ Or using the build script:
 
 ## Usage
 
-### Execution Options
+### Execution options
 
 The server can be started with different configurations:
 
@@ -64,19 +62,19 @@ Where:
 - `worker_path`: Path to worker script (default: simple_php_worker.php)
 - `num_workers`: Number of workers to use ('auto' for system cores, default: auto)
 
-### Usage Examples
+### Usage examples
 
 ```bash
-# Port 8080, default worker, automatic workers
+# Port 8080, default worker, auto workers
 ./riverd
 
-# Port 8080, default worker, automatic workers, with custom config
+# Port 8080, default worker, auto workers, with custom config
 ./riverd -c my_config.ini
 
-# Port 9000, default worker, automatic workers
+# Port 9000, default worker, auto workers
 ./riverd 9000
 
-# Port 9000, custom worker, automatic workers
+# Port 9000, custom worker, auto workers
 ./riverd 9000 my_app_worker.php
 
 # Port 9000, custom worker, 8 workers
@@ -91,16 +89,16 @@ Where:
 
 ## Configuration
 
-The system can be configured via an INI file with the following sections:
+The system can be configured through an INI file with the following sections:
 
 ### Section [server]
-- `port`: Port on which the server will listen
+- `port`: Port the server will listen on
 
 ### Section [workers]
 - `num_workers`: Number of workers to create (0 to use system cores)
-- `binary_path`: Path to language binary (for example, `/usr/bin/php`)
-- `worker_path`: Path to worker file (for example, `simple_php_worker.php`)
-- `binary_flags`: Additional flags for the language binary
+- `binary_path`: Path to language binary (e.g., `/usr/bin/php`)
+- `worker_path`: Path to worker file (e.g., `simple_php_worker.php`)
+- `binary_flags`: Additional flags for language binary
 
 ### Section [logging]
 - `enabled`: 1 to enable logging, 0 to disable
@@ -113,42 +111,55 @@ The system can be configured via an INI file with the following sections:
 - `connections_per_ip`: Maximum number of connections per IP (0 for unlimited)
 
 ### Section [http]
-- `supported_versions`: Supported HTTP versions (for example, "1.1,2.0")
+- `supported_versions`: Supported HTTP versions (e.g., "1.1,2.0")
 - `keep_alive`: 1 to enable keep-alive, 0 to disable
 - `max_requests_per_connection`: Maximum number of requests per keep-alive connection
 
-## Communication Protocol
+## Communication protocol
 
 The server communicates with workers using Unix socketpairs. Workers must implement the communication protocol to receive HTTP requests and return valid HTTP responses.
 
-## Ephemeral Configuration Examples and Workers
+## Complementary Frameworks
 
-In the `ephemeral/**` directory you will find configuration examples and ephemeral workers in Python and PHP:
+RiverD LWAS can be used with specialized frameworks that facilitate the creation of workers:
 
-- `ephemeral/`: Contains configuration files for ephemeral workers
-  - `ephemeral_config.ini`: Example configuration for an ephemeral worker in PHP
-  - `ephemeral_python_config.ini`: Example configuration for an ephemeral worker in Python
-- `ephemeral/worker/`: Contains the ephemeral worker files
-  - `ephemeral_worker.php`: Example ephemeral worker in PHP
-  - `ephemeral_python_worker.py`: Example ephemeral worker in Python
+### PyBlack Framework - Professional Framework for Python
 
-These examples show how to implement ephemeral workers that run once per request and then close, which is useful for applications that don't need persistence and require total isolation between requests.
+PyBlack is a professional framework for creating ephemeral and persistent workers in the RiverD server, with full support for routing, middleware, and advanced abstractions.
 
-## BlackCoffee Framework for Riverd LWAS
+#### PyBlack Features
 
-The `framework/**` directory contains the BlackCoffee framework, a high-performance PHP framework specifically designed to work with Riverd LWAS. This framework allows creating high-performance web applications leveraging persistent PHP workers.
+- **Complete abstractions**: `Request` and `Response` classes with useful methods
+- **Advanced routing system**: Support for parameterized routes and different HTTP methods
+- **Middleware**: Middleware system for preprocessing requests
+- **Route parameters**: Support for typed route parameters (e.g., `{user_id:int}`)
+- **Content management**: Support for JSON, forms, and other content types
+- **Robust error handling**: Built-in error handling system
 
-### Framework Features
+#### PyBlack Components (`pyblack/`)
 
-- **Flexible routing**: Supports routes with parameters and constraints
+- `advanced_core.py` - Main WorkerFramework class with ephemeral/persistent mode support
+- `request_response.py` - Request and Response classes with complete abstractions
+- `router.py` - Advanced routing system with typed parameter support
+- `middleware.py` - Middleware system for preprocessing requests
+- `__init__.py` - Package initialization file
+- `howto/` - Framework usage documentation
+
+### BlackCoffee Framework - Professional Framework for PHP
+
+BlackCoffee is a high-performance PHP framework specifically designed to work with Riverd LWAS. This framework enables the creation of high-performance web applications leveraging persistent PHP workers.
+
+#### Framework Features
+
+- **Flexible routing**: Supports parameterized routes and constraints
 - **Middleware**: Middleware system for authentication, logging, etc.
-- **Controllers**: Controller-based structure for organizing business logic
+- **Controllers**: Controller-based structure to organize business logic
 - **Request/response management**: Complete API for manipulating HTTP requests and responses
 - **High performance**: Leverages the server's persistent workers
 - **Enhanced security**: Input validation and sanitization to prevent header injection, XSS, and other attacks
-- **State cleaning**: Prevents information leaks between requests in persistent workers
+- **State cleanup**: Prevents information leaks between requests in persistent workers
 
-### Framework Structure
+#### Framework Structure
 
 - `framework/Core/`: Contains the main framework classes
   - `Server.php`: Main server class
@@ -157,7 +168,7 @@ The `framework/**` directory contains the BlackCoffee framework, a high-performa
   - `HttpRequest.php`: Class for handling HTTP requests
   - `HttpResponse.php`: Class for handling HTTP responses
 - `framework/Routing/`: Routing system
-  - `Router.php`: Routing system with support for parameterized routes
+  - `Router.php`: Routing system with parameterized route support
 - `framework/Middleware/`: Middleware components
   - `Middleware.php`: Base class for middlewares
   - `AuthMiddleware.php`: Example authentication middleware
@@ -166,16 +177,144 @@ The `framework/**` directory contains the BlackCoffee framework, a high-performa
   - `HttpRequest_HttpResponse.md`: Request and response documentation
 - `framework/`: Main files
   - `PHPPWKF.php`: Main framework file (renamed as BlackCoffee)
-  - `composer.json`: Dependencies handling configuration
+  - `composer.json`: Dependency management configuration
   - `CHANGELOG.md`: Change log and framework evolution
 
-The BlackCoffee framework is ideal for creating high-performance PHP applications that integrate with Riverd LWAS, allowing to take full advantage of the server's persistent and ephemeral workers architecture.
+## Worker Examples (`python/`)
+
+The `python/` directory contains different worker examples demonstrating the framework's capabilities:
+
+### Example Workers (`python/`)
+
+#### 1. Advanced Ephemeral Worker
+- **File**: `advanced_ephemeral_worker.py`
+- **Description**: Processes a single request and terminates
+- **Configuration**: `advanced_ephemeral_config.ini`
+
+#### 2. Advanced Persistent Worker
+- **File**: `advanced_persistent_worker.py`
+- **Description**: Keeps the process active and processes multiple requests
+- **Configuration**: `advanced_persistent_config.ini`
+
+#### 3. REST API Example
+- **File**: `rest_api_example.py`
+- **Description**: Complete REST API example with user and post CRUD
+- **Configuration**: `rest_api_config.ini`
+
+#### 4. Persistent Services
+- **File**: `persistent_services.py` (fixed version with separated responsibilities)
+- **Description**: Complete API for products, users, and orders
+- **Configuration**: `persistent_services_fixed_config.ini`
+
+## Advanced Examples (`python/webExample/`)
+
+The `python/webExample/` directory contains advanced examples demonstrating complex architectures and development best practices:
+
+### Website in Ephemeral Mode with Separation of Responsibilities
+
+- **Description**: Complete web application that consumes external services
+- **Directory**: `python/webExample/`
+- **Components**:
+  - **Controllers**: Request/response coordination logic
+  - **Services**: Business logic and data manipulation
+  - **Utilities**: Reusable support functions
+  - **Templates**: Presentation logic and views
+  - **Main Worker**: Component binder
+
+### Persistent Services with Separated Architecture
+
+- **Description**: Complete REST API with clearly separated responsibilities
+- **Location**: `python/webExample/persistent_service/`
+- **Configuration file**: `python/webExample/persistent_services_config.ini`
+- **Components**:
+  - **Models**: Data structure and data access
+  - **Controllers**: Coordination logic between HTTP layers and services
+  - **Services**: Business logic and domain rules
+  - **Utilities**: Reusable support components
+
+### Ephemeral Web Site
+
+- **Description**: Complete web application consuming external services
+- **Location**: `python/webExample/`
+- **Configuration file**: `python/webExample/web_example_config.ini`
+- **Components**:
+  - **Controllers**: Request/response coordination logic
+  - **Services**: Business logic and data manipulation
+  - **Utilities**: Reusable support functions
+  - **Templates**: Presentation logic and views
+  - **Main Worker**: Component binder
+
+### Advanced Examples Features
+
+- **Separation of responsibilities**: Well-structured code separated by responsibilities
+- **Reusability**: Components reusable in different parts
+- **Testing ease**: Each component can be tested individually
+- **Scalability**: Easy to add new functionalities
+- **Clarity**: More readable and structured code
+- **Integration**: Efficient communication between components through the backend
+
+## Communication Between Applications of Different Modes
+
+One of the most important aspects of the framework is its ability to allow communication between applications operating in different modes. The `python/webExample/` directory demonstrates this key feature:
+
+- **Ephemeral web site** (`python/webExample/`): Web application operating in ephemeral mode
+- **Persistent services** (`python/webExample/persistent_service/`): REST API operating in persistent mode
+- **Different ports**: The ephemeral web site runs on port 8084 while the persistent services run on port 8085
+- **Internal communication**: The ephemeral web site consumes services from the persistent service via HTTP calls made from its backend
+- **Microservices architecture**: Demonstrates how different components can communicate with each other while maintaining their optimal operation modes
+
+This architecture allows:
+- **Efficiency**: Ephemeral workers for frontend applications that don't need persistence
+- **Performance**: Persistent workers for services that provide data or business logic
+- **Scalability**: Each component can be scaled independently based on its needs
+- **Flexibility**: Different components can be updated or modified without affecting others
+- **Security**: Communication occurs in the backend, keeping internal service URLs hidden from the client
+
+### Configuration Files
+
+#### Specific Configurations
+- `advanced_ephemeral_config.ini` - Configuration for ephemeral worker
+- `advanced_persistent_config.ini` - Configuration for persistent worker
+- `rest_api_config.ini` - Configuration for REST API example
+- `persistent_services_config.ini` - Configuration for persistent services with separated responsibilities
+
+#### Generic Configuration
+- `pyblack_config.ini` - Generic example file that can be used as base
+
+## Usage with RiverD
+
+To use any of the workers with RiverD:
+
+```bash
+./riverd -c python/advanced_ephemeral_config.ini
+# or
+./riverd -c python/advanced_persistent_config.ini
+# or
+./riverd -c python/rest_api_config.ini
+# or
+./riverd -c python/webExample/persistent_services_config.ini
+# or
+./riverd -c python/webExample/web_example_config.ini
+```
+
+## Examples of configuration and ephemeral workers
+
+In the `ephemeral/**` directory you'll find examples of configuration and ephemeral workers in Python and PHP:
+
+- `ephemeral/`: Contains configuration files for ephemeral workers
+  - `ephemeral_config.ini`: Example configuration for an ephemeral worker in PHP
+  - `ephemeral_python_config.ini`: Example configuration for an ephemeral worker in Python
+- `ephemeral/worker/`: Contains the ephemeral worker files
+  - `ephemeral_worker.php`: Example ephemeral worker in PHP
+  - `ephemeral_python_worker.py`: Example ephemeral worker in Python
+
+These examples show how to implement ephemeral workers that run once per request and then close, which is useful for applications that don't need persistence and require complete isolation between requests.
 
 ## Security
 
 - The system includes secure path validation to prevent directory traversal
-- The validity of HTTP requests is verified before processing
-- Resource control to prevent excessive consumption
+- HTTP request validity is verified before processing
+- Resource controls to prevent excessive consumption
 
 ## Author
 
