@@ -31,6 +31,7 @@
 #define INITIAL_BUFFER_SIZE 8192  // Tamaño inicial para buffers dinámicos
 #define MAX_PATH_LENGTH 1024
 #define MAX_CONFIGURED_WORKERS 100  // Límite máximo configurable de workers
+#define MAX_FILE_TYPES_LENGTH 1024  // Longitud máxima para la lista de tipos de archivo permitidos
 
 // Estructura para buffer dinámico
 typedef struct {

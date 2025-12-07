@@ -310,11 +310,31 @@ En el directorio `ephemeral/**` se encuentran ejemplos de configuración y worke
 
 Estos ejemplos muestran cómo implementar workers efímeros que se ejecutan una sola vez por solicitud y luego se cierran, lo cual es útil para aplicaciones que no necesitan persistencia y requieren un aislamiento total entre solicitudes.
 
+## Control de Subida de Archivos
+
+- **Límites configurables**: El sistema permite configurar límites para la subida de archivos desde el archivo INI
+- **Sección de configuración**: Nueva sección `[file_limits]` para controlar la subida de archivos:
+  - `max_file_size`: Tamaño máximo por archivo individual (configurable con sufijos MB/KB)
+  - `max_files_per_request`: Número máximo de archivos por solicitud
+  - `allowed_file_types`: Tipos de archivos permitidos (separados por comas)
+  - `validate_mime_types`: Validar tipos MIME (1 para habilitar, 0 para deshabilitar)
+- **Valores por defecto**: El sistema define valores seguros por defecto cuando no se especifican parámetros:
+  - `max_file_size`: 10MB
+  - `max_files_per_request`: 10 archivos
+  - `allowed_file_types`: Todos los tipos permitidos
+  - `validate_mime_types`: Deshabilitado
+- **Prevención de cuelgues**: El servidor ahora valida ANTES de procesar el cuerpo de la solicitud multipart si excede los límites configurados
+- **Respuesta adecuada**: Si una solicitud excede los límites, se responde inmediatamente con código `HTTP 413 Payload Too Large` o `HTTP 400 Bad Request`
+- **Verificación de ruta**: El sistema verifica si la ruta objetivo existe antes de procesar el cuerpo de la solicitud
+
 ## Seguridad
 
 - El sistema incluye validación de rutas seguras para prevenir directory traversal
 - Se verifica la validez de las solicitudes HTTP antes de procesarlas
 - Control de recursos para prevenir consumo excesivo
+- **Protección contra DoS por subida de archivos**: Los límites configurables previenen ataques de denegación de servicio basados en subida de archivos grandes
+- **Validación temprana**: Las solicitudes multipart se validan antes de procesar completamente su contenido
+- **Sistema robusto**: El servidor no se cuelga al recibir archivos que exceden los límites configurados
 
 ## Autor
 

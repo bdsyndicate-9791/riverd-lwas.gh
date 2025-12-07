@@ -57,3 +57,7 @@ composer.lock
 *.exp
 *.lib
 *.gch
+
+# Directorios de optimizaciones y roadmaps
+/Optimizaciones/**
+/Roadmaps/**

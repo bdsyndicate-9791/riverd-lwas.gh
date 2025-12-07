@@ -21,6 +21,8 @@
 #include "communication_layer.h"
 #include "worker_selector.h"
 #include "protocol_router.h"
+#include "multipart.h"
+#include <ctype.h>
 
 // Variable global para la interfaz del servidor (para plugins)
 static server_interface_t g_server_interface = {
@@ -449,6 +451,8 @@ void* handle_connections(void* arg) {
             max_request_size = BUFFER_SIZE - 1;  // Usar el tamaño del buffer como límite máximo
         }
 
+        // Esta sección se movió para mejorar la validación multipart
+
         // Recibir datos en bloques hasta encontrar el final de los headers (\r\n\r\n)
         // o hasta alcanzar el límite máximo de tamaño de solicitud
         int headers_complete = 0;
@@ -479,10 +483,9 @@ void* handle_connections(void* arg) {
                     end_of_headers += 4; // Apuntar después de \r\n\r\n
                     size_t headers_size = end_of_headers - request_buffer;
 
-                    // Verificar si hay Content-Length en los headers
+                    // Verificar Content-Length para aplicar validación
                     char *content_length_header = strcasestr_public(request_buffer, "Content-Length:");
                     if (content_length_header != NULL) {
-                        // Extraer el valor de Content-Length
                         content_length_header += 15; // Longitud de "Content-Length:"
                         while (*content_length_header == ' ' || *content_length_header == '\t') {
                             content_length_header++;
@@ -505,6 +508,30 @@ void* handle_connections(void* arg) {
                             // Desregistrar la conexión ya que fue rechazada
                             unregister_connection(client_ip);
                             continue;
+                        }
+
+                        // Verificar si es una solicitud multipart
+                        if (strcasestr_public(request_buffer, "Content-Type: multipart/form-data") ||
+                            strcasestr_public(request_buffer, "Content-Type:multipart/form-data") ||
+                            strcasestr_public(request_buffer, "content-type: multipart/form-data") ||
+                            strcasestr_public(request_buffer, "content-type:multipart/form-data")) {
+
+                            // Para solicitudes multipart, validar Content-Length contra límites de archivo
+                            if (content_length > (int)g_max_request_size) {
+                                if (g_logging_enabled) {
+                                    write_log(2, "Solicitud multipart rechazada - tamaño excede límite: %d > %zu",
+                                             content_length, g_max_request_size);
+                                }
+                                const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
+                                                             "Content-Length: 0\r\n"
+                                                             "Connection: close\r\n"
+                                                             "\r\n";
+                                send(client_socket, error_response, strlen(error_response), 0);
+                                close(client_socket);
+                                // Desregistrar la conexión ya que fue rechazada
+                                unregister_connection(client_ip);
+                                continue;
+                            }
                         }
 
                         // Si ya tenemos todos los datos esperados para el cuerpo
@@ -565,6 +592,167 @@ void* handle_connections(void* arg) {
             // Desregistrar la conexión ya que fue rechazada
             unregister_connection(client_ip);
             continue;
+        }
+
+        // Extraer la línea de solicitud (método, URI, versión) para verificar si la ruta existe
+        char request_line[512] = {0};
+        char *line_end = strstr(request_buffer, "\r\n");
+        if (line_end) {
+            size_t line_len = line_end - request_buffer;
+            if (line_len >= sizeof(request_line)) line_len = sizeof(request_line) - 1;
+            memcpy(request_line, request_buffer, line_len);
+            request_line[line_len] = '\0';
+        } else {
+            // Si no encontramos \r\n, usar la primera línea
+            strncpy(request_line, request_buffer, sizeof(request_line) - 1);
+            request_line[sizeof(request_line) - 1] = '\0';
+        }
+
+        // Parsear la línea de solicitud para obtener el método y la URI
+        char method[16] = {0};
+        char uri[512] = {0};
+        int parsed = sscanf(request_line, "%15s %511s", method, uri);
+        if (parsed < 2) {
+            if (g_logging_enabled) {
+                write_log(2, "Error al parsear línea de solicitud: %s", request_line);
+            }
+            const char *error_response = "HTTP/1.1 400 Bad Request\r\n"
+                                         "Content-Length: 0\r\n"
+                                         "Connection: close\r\n"
+                                         "\r\n";
+            send(client_socket, error_response, strlen(error_response), 0);
+            close(client_socket);
+            unregister_connection(client_ip);
+            continue;
+        }
+
+        // Verificar si es una solicitud POST multipart a una ruta específica
+        if ((strcmp(method, "POST") == 0 || strcmp(method, "PUT") == 0) &&
+            (strcasestr_public(request_buffer, "Content-Type: multipart/form-data") ||
+             strcasestr_public(request_buffer, "Content-Type:multipart/form-data") ||
+             strcasestr_public(request_buffer, "content-type: multipart/form-data") ||
+             strcasestr_public(request_buffer, "content-type:multipart/form-data"))) {
+
+            // Verificar si la solicitud excede los límites ANTES de procesarla
+            char *content_length_header = strcasestr_public(request_buffer, "Content-Length:");
+            if (content_length_header != NULL) {
+                content_length_header += 15; // Longitud de "Content-Length:"
+                while (*content_length_header == ' ' || *content_length_header == '\t') {
+                    content_length_header++;
+                }
+
+                int content_length = atoi(content_length_header);
+
+                // Si Content-Length excede el límite total permitido, rechazar antes de procesar
+                if (content_length > (int)g_max_request_size) {
+                    if (g_logging_enabled) {
+                        write_log(2, "Solicitud multipart excede límite total (%d > %zu): %s %s",
+                                 content_length, g_max_request_size, method, uri);
+                    }
+                    const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
+                                                 "Content-Length: 0\r\n"
+                                                 "Connection: close\r\n"
+                                                 "\r\n";
+                    send(client_socket, error_response, strlen(error_response), 0);
+                    close(client_socket);
+                    unregister_connection(client_ip);
+                    continue;
+                }
+            }
+
+            // Verificar si es una solicitud multipart y aplicar validaciones específicas
+            const char* content_type_start = strcasestr_public(request_buffer, "Content-Type:");
+            if (content_type_start) {
+                content_type_start += 13; // Saltar "Content-Type:"
+                while (*content_type_start == ' ' || *content_type_start == '\t') content_type_start++;
+
+                const char* content_type_end = strchr(content_type_start, '\r');
+                if (!content_type_end) content_type_end = strchr(content_type_start, '\n');
+                if (!content_type_end) content_type_end = content_type_start + strlen(content_type_start);
+
+                size_t content_type_len = content_type_end - content_type_start;
+                char* content_type = malloc(content_type_len + 1);
+                if (content_type) {
+                    strncpy(content_type, content_type_start, content_type_len);
+                    content_type[content_type_len] = '\0';
+
+                    // Parsear PARCIALMENTE para verificar límites sin procesar completamente
+                    // Variables eliminadas por no ser utilizadas
+
+                    // Extraer el boundary
+                    const char* boundary_start = strstr(content_type, "boundary=");
+                    if (boundary_start) {
+                        boundary_start += 7; // Saltar "boundary="
+                        while (*boundary_start == ' ' || *boundary_start == '\t') boundary_start++;
+
+                        int quoted = 0;
+                        if (*boundary_start == '"') {
+                            boundary_start++;
+                            quoted = 1;
+                        }
+
+                        const char* boundary_end = boundary_start;
+                        if (quoted) {
+                            while (*boundary_end && *boundary_end != '"') boundary_end++;
+                        } else {
+                            while (*boundary_end &&
+                                   (isalnum(*boundary_end) ||
+                                    *boundary_end == '-' ||
+                                    *boundary_end == '_' ||
+                                    *boundary_end == '.' ||
+                                    *boundary_end == '=')) {
+                                boundary_end++;
+                            }
+                        }
+
+                        if (boundary_end > boundary_start) {
+                            size_t boundary_len = boundary_end - boundary_start;
+                            char* boundary = malloc(boundary_len + 3); // +3 para "--" al inicio y "\0"
+                            if (boundary) {
+                                strcpy(boundary, "--");
+                                strncat(boundary, boundary_start, boundary_len);
+
+                                // Contar boundaries para estimar número de archivos
+                                const char* body_start = strstr(request_buffer, "\r\n\r\n");
+                                if (body_start) {
+                                    body_start += 4; // Saltar \r\n\r\n
+
+                                    // Contar apariciones del boundary (aproximadamente el número de partes)
+                                    int count = 0;
+                                    const char* search_pos = body_start;
+                                    while ((search_pos = strstr(search_pos, boundary)) != NULL) {
+                                        search_pos += strlen(boundary);
+                                        count++;
+                                    }
+
+                                    // Restar 1 porque la última es el cierre
+                                    if (count > 0) count--;
+
+                                    // Si hay más partes que el límite configurado, rechazar
+                                    if (count > g_max_files_per_request) {
+                                        if (g_logging_enabled) {
+                                            write_log(2, "Solicitud multipart excede límite de archivos (%d > %d): %s %s",
+                                                     count, g_max_files_per_request, method, uri);
+                                        }
+                                        const char *error_response = "HTTP/1.1 400 Bad Request\r\n"
+                                                                     "Content-Length: 0\r\n"
+                                                                     "Connection: close\r\n"
+                                                                     "\r\n";
+                                        send(client_socket, error_response, strlen(error_response), 0);
+                                        close(client_socket);
+                                        unregister_connection(client_ip);
+                                        free(boundary);
+                                        free(content_type);
+                                        continue;
+                                    }
+                                }
+                                free(boundary);
+                            }
+                        }
+                    }
+                    free(content_type);
+                }
+            }
         }
 
         if (g_logging_enabled) {

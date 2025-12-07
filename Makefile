@@ -2,22 +2,38 @@ CC=gcc
 CFLAGS=-D_GNU_SOURCE -Wall -Wextra -std=c99
 LDFLAGS=
 
-SOURCES=riverd.c logging.c resource_control.c utils.c config.c http_protocol.c protocol_selector.c plugin_manager.c http2_plugin.c communication_layer.c worker_selector.c protocol_router.c
-OBJECTS=$(SOURCES:.c=.o)
-TARGET=riverd
+# Archivos para la aplicación principal
+SOURCES=riverd.c logging.c resource_control.c utils.c config.c http_protocol.c protocol_selector.c plugin_manager.c http2_plugin.c communication_layer.c worker_selector.c protocol_router.c multipart.c
+LIB_OBJECTS=$(SOURCES:.c=.o)
 
-all: $(TARGET)
+# Archivo de prueba
+TEST_SOURCE=test_multipart.c
+TEST_OBJECT=test_multipart.o
+TEST_TARGET=test_multipart
 
-$(TARGET): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $(TARGET) $(LDFLAGS)
+all: riverd
 
+riverd: $(LIB_OBJECTS)
+	$(CC) $(LIB_OBJECTS) -o riverd $(LDFLAGS)
+
+# Compilar objeto de prueba
+$(TEST_OBJECT): $(TEST_SOURCE)
+	$(CC) $(CFLAGS) -c $(TEST_SOURCE) -o $(TEST_OBJECT)
+
+# Compilar la prueba con dependencias necesarias
+test: $(TEST_OBJECT) multipart.o utils.o logging.o communication_layer.o
+	$(CC) $(TEST_OBJECT) multipart.o utils.o logging.o communication_layer.o -o $(TEST_TARGET) $(LDFLAGS)
+	
+# Compilar objetos individuales
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Limpiar archivos objeto
 clean:
-	rm -f $(OBJECTS) $(TARGET)
+	rm -f $(LIB_OBJECTS) $(TEST_OBJECT) $(TEST_TARGET) riverd
 
-install: $(TARGET)
-	cp $(TARGET) /usr/local/bin/
+# Instalar
+install: riverd
+	cp riverd /usr/local/bin/
 
-.PHONY: all clean install
+.PHONY: all clean install test

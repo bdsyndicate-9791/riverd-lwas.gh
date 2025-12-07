@@ -13,6 +13,12 @@ char g_supported_http_versions[256] = "1.1";
 int g_http_keep_alive = 1;
 int g_max_requests_per_connection = 100;
 
+// Variables globales para límites de archivos
+size_t g_max_file_size = 10 * 1024 * 1024;  // 10MB por defecto
+int g_max_files_per_request = 10;           // 10 archivos por defecto
+char g_allowed_file_types[MAX_FILE_TYPES_LENGTH] = "";  // Todos los tipos permitidos por defecto
+int g_validate_mime_types = 0;              // No validar tipos MIME por defecto
+
 void signal_handler(int sig) {
     printf("Señal recibida, apagando servidor...\n");
     g_running = 0;

@@ -15,6 +15,7 @@ int read_config_file(const char* filename) {
     int in_logging_section = 0;  // Nueva: sección para configuración de logging
     int in_limits_section = 0;   // Nueva: sección para configuración de límites
     int in_http_section = 0;     // Nueva: sección para configuración de HTTP
+    int in_file_limits_section = 0;  // Nueva: sección para configuración de límites de archivos
     while (fgets(line, sizeof(line), file)) {
         // Eliminar salto de línea
         line[strcspn(line, "\n")] = 0;
@@ -33,6 +34,7 @@ int read_config_file(const char* filename) {
                 in_logging_section = 0;
                 in_limits_section = 0;
                 in_http_section = 0;
+                in_file_limits_section = 0;
                 continue;
             } else if (strstr(line, "workers") != NULL) {
                 in_workers_section = 1;
@@ -41,6 +43,7 @@ int read_config_file(const char* filename) {
                 in_logging_section = 0;
                 in_limits_section = 0;
                 in_http_section = 0;
+                in_file_limits_section = 0;
                 continue;
             } else if (strstr(line, "logging") != NULL) {
                 in_logging_section = 1;
@@ -49,6 +52,7 @@ int read_config_file(const char* filename) {
                 in_general_section = 0;
                 in_limits_section = 0;
                 in_http_section = 0;
+                in_file_limits_section = 0;
                 continue;
             } else if (strstr(line, "limits") != NULL) {
                 in_limits_section = 1;
@@ -57,6 +61,7 @@ int read_config_file(const char* filename) {
                 in_general_section = 0;
                 in_logging_section = 0;
                 in_http_section = 0;
+                in_file_limits_section = 0;
                 continue;
             } else if (strstr(line, "http") != NULL) {
                 in_http_section = 1;
@@ -65,6 +70,16 @@ int read_config_file(const char* filename) {
                 in_general_section = 0;
                 in_logging_section = 0;
                 in_limits_section = 0;
+                in_file_limits_section = 0;
+                continue;
+            } else if (strstr(line, "file_limits") != NULL) {
+                in_file_limits_section = 1;
+                in_server_section = 0;
+                in_workers_section = 0;
+                in_general_section = 0;
+                in_logging_section = 0;
+                in_limits_section = 0;
+                in_http_section = 0;
                 continue;
             } else {  // Sección general u otra sección que pueda contener configuración de workers
                 in_general_section = 1;
@@ -73,12 +88,13 @@ int read_config_file(const char* filename) {
                 in_logging_section = 0;
                 in_limits_section = 0;
                 in_http_section = 0;
+                in_file_limits_section = 0;
                 continue;
             }
         }
 
         // Parsear configuración
-        if (in_server_section || in_workers_section || in_general_section || in_logging_section || in_limits_section || in_http_section) {  // Solo procesar si estamos en una sección válida
+        if (in_server_section || in_workers_section || in_general_section || in_logging_section || in_limits_section || in_http_section || in_file_limits_section) {  // Solo procesar si estamos en una sección válida
             // Hacer una copia de la línea para no dañar la original al usar strtok
             char line_copy[4096];  // Aumentar tamaño también para la copia
             size_t len = strlen(line);
@@ -218,6 +234,44 @@ int read_config_file(const char* filename) {
                 } else if (in_http_section && strcmp(key, "max_requests_per_connection") == 0) {
                     int max_requests = atoi(value);
                     g_max_requests_per_connection = (max_requests > 0) ? max_requests : 1;  // Valor mínimo 1
+                } else if (in_file_limits_section && strcmp(key, "max_file_size") == 0) {
+                    // Parsear tamaño máximo de archivo (puede estar en bytes o con sufijos como MB/KB)
+                    size_t size_value = 0;
+                    if (strstr(value, "MB") || strstr(value, "mb")) {
+                        // Extraer número y multiplicar por 1024*1024
+                        char *endptr;
+                        double num = strtod(value, &endptr);
+                        if (endptr != value && (*endptr == 'M' || *endptr == 'm')) {
+                            size_value = (size_t)(num * 1024 * 1024);
+                        } else {
+                            size_value = atoi(value);  // Si no hay sufijo, tratar como bytes
+                        }
+                    } else if (strstr(value, "KB") || strstr(value, "kb")) {
+                        // Extraer número y multiplicar por 1024
+                        char *endptr;
+                        double num = strtod(value, &endptr);
+                        if (endptr != value && (*endptr == 'K' || *endptr == 'k')) {
+                            size_value = (size_t)(num * 1024);
+                        } else {
+                            size_value = atoi(value);  // Si no hay sufijo, tratar como bytes
+                        }
+                    } else {
+                        size_value = atoi(value);  // Tratar como bytes por defecto
+                    }
+                    g_max_file_size = size_value > 0 ? size_value : 10 * 1024 * 1024;  // Valor por defecto 10MB
+                } else if (in_file_limits_section && strcmp(key, "max_files_per_request") == 0) {
+                    int max_files = atoi(value);
+                    g_max_files_per_request = (max_files > 0) ? max_files : 10;  // Valor por defecto 10
+                } else if (in_file_limits_section && strcmp(key, "allowed_file_types") == 0) {
+                    size_t value_len = strlen(value);
+                    if (value_len >= MAX_FILE_TYPES_LENGTH) {
+                        printf("Advertencia: Lista de tipos de archivo demasiado larga, truncando\n");
+                        value_len = MAX_FILE_TYPES_LENGTH - 1;
+                    }
+                    memcpy(g_allowed_file_types, value, value_len);
+                    g_allowed_file_types[value_len] = '\0';
+                } else if (in_file_limits_section && strcmp(key, "validate_mime_types") == 0) {
+                    g_validate_mime_types = atoi(value) ? 1 : 0;
                 }
             }
         }
