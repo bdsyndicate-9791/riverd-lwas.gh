@@ -1,6 +1,76 @@
 # CHANGELOG - Riverd LWAS
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
+[Versión 1.0.2] - 2025-12-07
+
+Feature: Introducción del dummy_interpreter
+
+
+
+Prioridad: Alta
+
+Complejidad: Media
+
+Cambios realizados:
+
+
+
+Implementación del dummy_interpreter
+
+Creación de dummy_interpreter.c como componente para ejecutar workers binarios arbitrarios
+Soporte para workers escritos en lenguajes compilados a binario (ASM, C, C++, Pascal, Rust, etc.)
+Implementación de capa de abstracción entre RiverD y workers binarios
+
+
+
+Funcionalidad del dummy_interpreter
+
+Recepción de path al binario real y file descriptor del socket como argumentos
+Uso de execv() para reemplazar su proceso con el worker binario real
+Transmisión del file descriptor del socket como argumento al worker real
+Permitir comunicación directa entre worker binario y cliente a través del socket
+
+
+
+Beneficios del dummy_interpreter
+
+Flexibilidad para usar lenguajes compilados directamente como workers
+Mayor rendimiento de workers binarios en comparación con interpretados
+Aislamiento de la ejecución del worker manteniendo control en RiverD
+Portabilidad con cualquier binario que se comporte como worker válido
+
+
+
+Integración con RiverD
+
+Configuración con binary_path = /ruta/a/dummy_interpreter
+
+Configuración con worker_path = /ruta/a/worker_compilado.bin
+
+RiverD pasa file descriptor del socket como argumento al dummy interpreter
+
+
+
+Archivos relacionados:
+
+
+
+dummy_interpreter/dummy_interpreter.c: Implementación del dummy interpreter
+
+dummy_interpreter/Makefile: Sistema de compilación para dummy interpreter
+
+dummy_interpreter/README.md: Documentación del dummy interpreter
+
+dummy_interpreter/dummy_interpreter: Binario compilado del dummy interpreter
+
+Resultados:
+
+
+Soporte para workers binarios arbitrarios en lenguajes compilados
+Mayor versatilidad del servidor para ejecutar workers en múltiples lenguajes
+Rendimiento mejorado para workers que requieren ejecución nativa
+Mantenimiento de la arquitectura de comunicación estándar con RiverD
+
 ## [Versión 1.0.1] - 2025-12-06
 
 ### Optimización 1: Validación y Seguridad de Solicitudes
