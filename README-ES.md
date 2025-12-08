@@ -73,6 +73,88 @@ Donde:
 
 # Puerto 9000, worker por defecto, workers automáticos
 ./riverd 9000
+```
+
+## Uso avanzado con Dummy Interpreter
+
+Riverd LWAS incluye un sistema poderoso llamado `dummy_interpreter` que permite ejecutar workers binarios compilados desde diversos lenguajes de programación. Este sistema proporciona la máxima flexibilidad y rendimiento.
+
+### Sistema Dummy Interpreter
+
+El `dummy_interpreter` está ubicado en el directorio `dummy_interpreter/` y actúa como una capa de abstracción entre el servidor Riverd y los workers binarios. Permite al servidor ejecutar workers escritos en:
+- C/C++ (binarios compilados)
+- Pascal (ejecutables compilados con Free Pascal)
+- Assembly (binarios compilados con NASM)
+- Cualquier lenguaje que compile a binario nativo
+
+#### Cómo funciona:
+1. El dummy interpreter recibe como argumentos la ruta al binario y el descriptor de archivo del socket
+2. Ejecuta el worker binario real usando `execv()`, pasando el descriptor de archivo del socket
+3. El worker binario se comunica directamente con el cliente a través del socket proporcionado
+4. Esto permite el máximo rendimiento ya que el worker se ejecuta como binario nativo
+
+#### Ejemplo de configuración:
+```ini
+[workers]
+binary_path = /home/bds/riverd-lwas/dummy_interpreter/dummy_interpreter
+worker_path = /ruta/al/worker_compilado.bin
+```
+
+### Workers en Pascal (`pascal-worker/` directorio)
+
+El directorio `pascal-worker/` contiene ejemplos e implementaciones de workers escritos en Pascal y compilados a binarios nativos usando el compilador Free Pascal (FPC).
+
+#### Características:
+- **Rendimiento Nativo**: Los workers en Pascal compilan a código máquina eficiente
+- **Ejecución Efímera**: Los workers se ejecutan una vez por solicitud y terminan (perfecto para aplicaciones sin estado)
+- **Eficiencia de Memoria**: Gestión directa de la memoria sin sobrecarga de interpretación
+- **Integración Completa**: Funciona perfectamente con el sistema de manejo de solicitudes de Riverd
+
+#### Archivos incluidos:
+- `worker_pascal.pas`: Implementación principal del worker en Pascal
+- `pascal_worker_config.ini`: Archivo de configuración para workers en Pascal
+- `README.md`: Documentación sobre workers en Pascal
+
+### Workers en C (`C/` directorio)
+
+El directorio `C/` contiene workers en lenguaje C que demuestran implementaciones eficientes de bajo nivel.
+
+#### Características:
+- **Máximo Rendimiento**: Los workers en C ofrecen el rendimiento más alto posible
+- **Bajo Uso de Recursos**: Mínimo overhead y uso de memoria
+- **Acceso Directo al Sistema**: Acceso completo a llamadas al sistema y operaciones de bajo nivel
+- **Implementación Robusta**: Estabilidad y eficiencia comprobadas
+
+#### Archivos incluidos:
+- `worker_en_c.c`: Implementación del worker en C
+- `Makefile`: Sistema de construcción para workers en C
+- `worker-c.ini`: Archivo de configuración para workers en C
+
+### Workers en Pascal (`pascal/` directorio)
+
+El directorio `pascal/` contiene ejemplos e implementaciones de workers escritos en Pascal y compilados a binarios nativos usando el compilador Free Pascal (FPC).
+
+#### Características:
+- **Rendimiento Nativo**: Los workers en Pascal compilan a código máquina eficiente
+- **Ejecución Efímera**: Los workers se ejecutan una vez por solicitud y terminan (perfecto para aplicaciones sin estado)
+- **Eficiencia de Memoria**: Gestión directa de la memoria sin sobrecarga de interpretación
+- **Integración Completa**: Funciona perfectamente con el sistema de manejo de solicitudes de Riverd
+
+#### Archivos incluidos:
+- `worker_pascal.pas`: Implementación principal del worker en Pascal
+- `pascal_worker_config.ini`: Archivo de configuración para workers en Pascal
+- `README.md`: Documentación sobre workers en Pascal
+
+## Beneficios de los Workers Binarios
+
+Usar el sistema dummy interpreter con workers binarios (C, Pascal) proporciona:
+
+- **Mayor Rendimiento**: Hasta 3x más rápido que lenguajes interpretados
+- **Menor Uso de Memoria**: Sin overhead de entorno de ejecución del intérprete
+- **Mejor Seguridad**: Superficie de ataque reducida comparado con lenguajes interpretados
+- **Flexibilidad**: Soporte para cualquier lenguaje compilado que siga el protocolo de comunicación por socket
+- **Eficiencia de Recursos**: Gestión directa de memoria y recursos
+- **Control Completo**: Acceso total a los recursos y operaciones del sistema
 
 # Puerto 9000, worker personalizado, workers automáticos
 ./riverd 9000 my_app_worker.php

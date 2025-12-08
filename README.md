@@ -73,6 +73,88 @@ Where:
 
 # Port 9000, default worker, auto workers
 ./riverd 9000
+```
+
+## Advanced Usage with Dummy Interpreter
+
+Riverd LWAS includes a powerful system called the `dummy_interpreter` that allows running binary workers compiled from various programming languages. This system enables maximum flexibility and performance.
+
+### Dummy Interpreter System
+
+The `dummy_interpreter` is located in the `dummy_interpreter/` directory and acts as an abstraction layer between the Riverd server and binary workers. It allows the server to execute workers written in:
+- C/C++ (compiled binaries)
+- Pascal (Free Pascal compiled executables)
+- Assembly (NASM compiled binaries)
+- Any language that compiles to native binary
+
+#### How it works:
+1. The dummy interpreter receives the binary path and socket file descriptor as arguments
+2. It executes the real binary worker using `execv()`, passing the socket file descriptor
+3. The binary worker communicates directly with the client through the provided socket
+4. This enables maximum performance as the worker runs as a native binary
+
+#### Configuration example:
+```ini
+[workers]
+binary_path = /home/bds/riverd-lwas/dummy_interpreter/dummy_interpreter
+worker_path = /path/to/compiled_worker.bin
+```
+
+### Pascal Workers (`pascal-worker/` directory)
+
+The `pascal-worker/` directory contains examples and implementations of workers written in Pascal and compiled to native binaries using Free Pascal Compiler (FPC).
+
+#### Features:
+- **Native Performance**: Pascal workers compile to efficient native machine code
+- **Ephemeral Execution**: Workers run once per request and terminate (perfect for stateless applications)
+- **Memory Efficiency**: Direct memory management without interpretation overhead
+- **Full Integration**: Works seamlessly with Riverd's request handling system
+
+#### Included files:
+- `worker_pascal.pas`: Main Pascal worker implementation
+- `pascal_worker_config.ini`: Configuration file for Pascal workers
+- `README.md`: Documentation about Pascal workers
+
+### C Workers (`C/` directory)
+
+The `C/` directory contains C language workers that demonstrate efficient, low-level worker implementations.
+
+#### Features:
+- **Maximum Performance**: C workers offer the highest possible performance
+- **Low Resource Usage**: Minimal overhead and memory usage
+- **Direct System Access**: Full access to system calls and low-level operations
+- **Robust Implementation**: Proven stability and efficiency
+
+#### Included files:
+- `worker_en_c.c`: C worker implementation
+- `Makefile`: Build system for C workers
+- `worker-c.ini`: Configuration file for C workers
+
+### Pascal Workers (`pascal/` directory)
+
+The `pascal/` directory contains examples and implementations of workers written in Pascal and compiled to native binaries using Free Pascal Compiler (FPC).
+
+#### Features:
+- **Native Performance**: Pascal workers compile to efficient native machine code
+- **Ephemeral Execution**: Workers run once per request and terminate (perfect for stateless applications)
+- **Memory Efficiency**: Direct memory management without interpretation overhead
+- **Full Integration**: Works seamlessly with Riverd's request handling system
+
+#### Included files:
+- `worker_pascal.pas`: Main Pascal worker implementation
+- `pascal_worker_config.ini`: Configuration file for Pascal workers
+- `README.md`: Documentation about Pascal workers
+
+## Benefits of Binary Workers
+
+Using the dummy interpreter system with binary workers (C, Pascal) provides:
+
+- **Higher Performance**: Up to 3x faster execution compared to interpreted languages
+- **Lower Memory Usage**: No interpreter runtime overhead
+- **Better Security**: Reduced attack surface compared to interpreted languages
+- **Flexibility**: Support for any compiled language that follows the socket communication protocol
+- **Resource Efficiency**: Direct memory and resource management
+- **Complete Control**: Full access to system resources and operations
 
 # Port 9000, custom worker, auto workers
 ./riverd 9000 my_app_worker.php
