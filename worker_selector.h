@@ -22,21 +22,31 @@ int init_worker_selector(worker_selector_t* selector, int total_workers);
 
 /**
  * @brief Selecciona el siguiente worker disponible usando round-robin
- * 
+ *
  * @param selector Puntero al selector
  * @param workers Array de workers
  * @param num_workers Número de workers en el array
  * @return Índice del worker seleccionado, -1 si no hay workers activos
  */
-int select_next_worker(worker_selector_t* selector, worker_t* workers, int num_workers);
 
 /**
- * @brief Obtiene el worker correspondiente al índice
- * 
- * @param workers Array de workers
- * @param worker_index Índice del worker
- * @return Puntero al worker, NULL si el índice es inválido
+ * @brief Selecciona el siguiente worker_info disponible usando round-robin
+ *
+ * @param selector Puntero al selector
+ * @param workers Array de workers_info
+ * @param num_workers Número de workers en el array
+ * @return Índice del worker seleccionado, -1 si no hay workers activos
  */
-worker_t* get_worker_by_index(worker_t* workers, int worker_index);
+int select_next_worker_info(worker_selector_t* selector, worker_info_t* workers, int num_workers);
+
+
+/**
+ * @brief Obtiene el worker_info correspondiente al índice
+ *
+ * @param workers Array de worker_info
+ * @param worker_index Índice del worker
+ * @return Puntero al worker_info, NULL si el índice es inválido
+ */
+worker_info_t* get_worker_info_by_index(worker_info_t* workers, int worker_index);
 
 #endif

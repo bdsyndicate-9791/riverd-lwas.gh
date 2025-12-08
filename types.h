@@ -40,21 +40,30 @@ typedef struct {
     size_t capacity;
 } dynamic_buffer_t;
 
-// Estructura para representar un worker
+// Estructura para gestionar un worker
 typedef struct {
-    int socket_fd;
-    pid_t process_id;
-    int active;
-} worker_t;
+    int socket_fd;     // Socket para comunicación con el worker
+    pid_t process_id;  // PID del proceso hijo
+    int active;        // Indicador de estado activo
+    time_t last_used;  // Última vez que se usó este worker
+    time_t start_time; // Tiempo de inicio del worker
+    int request_count; // Número de solicitudes procesadas por este worker
+} worker_info_t;
+
+// Estructura para gestionar el pool de workers
+typedef struct {
+    worker_info_t *workers;
+    int num_workers;
+    int max_workers;
+    int active_count;  // Número de workers actualmente activos
+} worker_pool_t;
 
 // Estructura para representar el servidor
 typedef struct {
     int server_fd;
     int port;
     int running;
-    worker_t *workers;  // Cambiado de array fijo a puntero dinámico
-    int num_workers;
-    int max_workers;    // Nuevo campo para almacenar el máximo de workers configurados
+    worker_pool_t worker_pool;  // Nuevo campo usando el módulo de gestión de workers
 } app_server_t;
 
 // Estructura para rastrear conexiones por IP

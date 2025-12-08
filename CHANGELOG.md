@@ -1,6 +1,33 @@
 # CHANGELOG - Riverd LWAS
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
+
+[Versión 1.0.3] - 2025-12-08
+
+### Added
+- Nuevo módulo `worker_manager` para la gestión de workers persistentes
+  - Funciones para creación, destrucción, recreación y monitoreo de workers
+  - Definición de estructuras `worker_info_t` y `worker_pool_t`
+- Nuevas estructuras de datos centralizadas en `types.h` para gestión de workers
+
+### Changed
+- Modularización del sistema de gestión de workers
+  - Separación de responsabilidades entre creación/recreación de workers y comunicación
+  - Actualización de `app_server_t` para usar `worker_pool_t` en lugar de estructura antigua
+  - Refactorización de funciones `init_workers`, `create_new_worker`, `check_and_recreate_dead_workers`
+  - Actualización de la lógica de selección de workers para usar nuevo tipo de datos
+- Actualización del Makefile para incluir nuevos módulos
+- Mejoras en la gestión de memoria y recursos
+
+### Fixed
+- Eliminación de duplicación de código en la gestión de workers
+- Resolución de problemas de dependencias circulares
+- Mejora de la estabilidad del sistema de gestión de workers
+
+### Removed
+- Funciones duplicadas de gestión de workers en `riverd.c`
+- Dependencia redundante de tipos antiguos en módulos de selección
+
 [Versión 1.0.2] - 2025-12-07
 
 Feature: Introducción del dummy_interpreter

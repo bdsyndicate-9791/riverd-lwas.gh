@@ -19,6 +19,7 @@
 #include "plugin_manager.h"
 #include "http2_plugin.h"
 #include "communication_layer.h"
+#include "worker_manager.h"
 #include "worker_selector.h"
 #include "protocol_router.h"
 #include "multipart.h"
@@ -108,10 +109,11 @@ int init_server(app_server_t *server, int port) {
     server->port = port;
     server->running = 0;
 
-    // Inicializar variables de workers pero no crearlos aún
-    server->workers = NULL;
-    server->num_workers = 0;
-    server->max_workers = 0;
+    // Inicializar el pool de workers pero no crearlos aún
+    server->worker_pool.workers = NULL;
+    server->worker_pool.num_workers = 0;
+    server->worker_pool.max_workers = 0;
+    server->worker_pool.active_count = 0;
 
     return 0;
 }
@@ -150,59 +152,24 @@ int init_workers(app_server_t *server) {
         num_workers = MAX_CONFIGURED_WORKERS;
     }
 
-    server->num_workers = num_workers;
-    server->max_workers = num_workers;
-
-    // Asignar memoria para los workers
-    server->workers = calloc(num_workers, sizeof(worker_t));
-    if (!server->workers) {
-        perror("calloc failed for workers");
+    // Inicializar el pool de workers
+    if (init_worker_pool(&server->worker_pool, num_workers) != 0) {
         if (g_logging_enabled) {
-            write_log(3, "Error al asignar memoria para workers: %s", strerror(errno));
+            write_log(3, "Error al inicializar el pool de workers");
         }
         return -1;
     }
 
     // Crear workers
     for (int i = 0; i < num_workers; i++) {
-        int worker_socket[2];
-        if (socketpair(AF_UNIX, SOCK_STREAM, 0, worker_socket) == -1) {
-            perror("socketpair failed");
+        if (create_worker(&server->worker_pool, i) != 0) {
             if (g_logging_enabled) {
-                write_log(3, "Error creando socketpair para worker %d: %s", i, strerror(errno));
+                write_log(3, "Error creando worker %d", i);
             }
             // Limpiar los workers ya creados
-            for (int j = 0; j < i; j++) {
-                close(server->workers[j].socket_fd);
-                kill(server->workers[j].process_id, SIGTERM);
-                waitpid(server->workers[j].process_id, NULL, 0);
-            }
-            free(server->workers);
+            cleanup_worker_pool(&server->worker_pool);
             return -1;
         }
-
-        pid_t pid = spawn_worker(worker_socket[0]);
-        if (pid == -1) {
-            close(worker_socket[0]);
-            close(worker_socket[1]);
-            if (g_logging_enabled) {
-                write_log(3, "Error creando proceso para worker %d", i);
-            }
-            // Limpiar los workers ya creados
-            for (int j = 0; j < i; j++) {
-                close(server->workers[j].socket_fd);
-                kill(server->workers[j].process_id, SIGTERM);
-                waitpid(server->workers[j].process_id, NULL, 0);
-            }
-            free(server->workers);
-            return -1;
-        }
-
-        server->workers[i].socket_fd = worker_socket[1];
-        server->workers[i].process_id = pid;
-        server->workers[i].active = 1;
-
-        close(worker_socket[0]); // Cerrar extremo del worker en el servidor
     }
 
     return 0;
@@ -242,122 +209,29 @@ int start_server(app_server_t *server) {
 
 // Función para crear un nuevo worker
 int create_new_worker(app_server_t *server, int worker_idx) {
-    if (!server || !server->workers || worker_idx < 0 || worker_idx >= server->num_workers) {
+    if (!server) {
         return -1;
     }
 
-    worker_t *worker = &server->workers[worker_idx];
-
-    // Cerrar el socket existente si está abierto
-    if (worker->socket_fd > 0) {
-        close(worker->socket_fd);
-        worker->socket_fd = -1;  // Marcar como inválido
-    }
-
-    // Crear un nuevo socket para el nuevo worker
-    int worker_socket[2];
-    if (socketpair(AF_UNIX, SOCK_STREAM, 0, worker_socket) == -1) {
-        perror("socketpair failed when creating new worker");
-        if (g_logging_enabled) {
-            write_log(3, "Error creando socketpair para worker %d: %s", worker_idx, strerror(errno));
-        }
-        return -1;
-    }
-
-    // Crear un nuevo proceso worker
-    pid_t pid = spawn_worker(worker_socket[0]);
-    if (pid == -1) {
-        close(worker_socket[0]);
-        close(worker_socket[1]);
-        if (g_logging_enabled) {
-            write_log(3, "Error creando worker %d", worker_idx);
-        }
-        return -1;
-    }
-
-    // Actualizar la información del worker
-    worker->socket_fd = worker_socket[1];
-    worker->process_id = pid;
-    worker->active = 1;
-
-    close(worker_socket[0]); // Cerrar extremo del worker en el servidor
-
-    if (g_logging_enabled) {
-        write_log(1, "Nuevo worker %d creado exitosamente (PID: %d)", worker_idx, (int)pid);
-    }
-
-    return 0;
+    return recreate_worker(&server->worker_pool, worker_idx);
 }
 
 // Función para verificar y recrear workers muertos
 int check_and_recreate_dead_workers(app_server_t *server) {
-    if (!server || !server->workers) {
+    if (!server) {
         return -1;
     }
 
-    int recreated_count = 0;
-    for (int i = 0; i < server->num_workers; i++) {
-        worker_t *worker = &server->workers[i];
-
-        // Verificar si el proceso del worker sigue existiendo
-        if (worker->process_id > 0) {
-            // Usar kill() para verificar si el proceso existe
-            if (kill(worker->process_id, 0) == -1 && errno == ESRCH) {
-                // El proceso no existe (ESRCH significa que no se encontró el proceso)
-                if (g_logging_enabled) {
-                    write_log(2, "Worker %d (PID %d) no existe, recreando...", i, (int)worker->process_id);
-                }
-
-                worker->active = 0;  // Marcar como inactivo
-
-                // Limpiar cualquier zombie si existía
-                int status;
-                waitpid(worker->process_id, &status, WNOHANG);
-
-                // Crear un nuevo worker para reemplazarlo
-                if (create_new_worker(server, i) == 0) {
-                    recreated_count++;
-                } else {
-                    if (g_logging_enabled) {
-                        write_log(3, "Error recreando worker %d", i);
-                    }
-                }
-            }
-        }
-    }
-
-    return recreated_count;
+    return monitor_worker_pool(&server->worker_pool);
 }
 
 // Función para verificar el estado de los workers y recrear los que hayan terminado
 void monitor_workers(app_server_t *server) {
-    if (!server || !server->workers) {
+    if (!server) {
         return;
     }
 
-    // Limpiar cualquier proceso zombie que pueda existir
-    int status;
-    pid_t pid;
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
-        // Encontramos un proceso hijo que terminó, buscarlo en nuestros workers
-        for (int i = 0; i < server->num_workers; i++) {
-            if (server->workers[i].process_id == pid) {
-                if (g_logging_enabled) {
-                    if (WIFEXITED(status)) {
-                        write_log(2, "Worker %d terminó normalmente con código: %d (zombie limpiado)", i, WEXITSTATUS(status));
-                    } else if (WIFSIGNALED(status)) {
-                        write_log(2, "Worker %d terminó por señal: %d (zombie limpiado)", i, WTERMSIG(status));
-                    }
-                }
-
-                // Marcar como inactivo para que sea recreado
-                server->workers[i].active = 0;
-                break;
-            }
-        }
-    }
-
-    // Verificar activamente si los procesos workers aún existen
+    // Usar la función del módulo de gestión de workers
     check_and_recreate_dead_workers(server);
 }
 
@@ -369,7 +243,7 @@ void* handle_connections(void* arg) {
     init_communication_layer();
 
     // Verificar y crear workers si no están inicializados
-    if (!server->workers) {
+    if (!server->worker_pool.workers) {
         if (init_workers(server) != 0) {
             if (g_logging_enabled) {
                 write_log(3, "Error al inicializar workers en handle_connections");
@@ -378,15 +252,15 @@ void* handle_connections(void* arg) {
         }
 
         // Actualizar log para reflejar la cantidad de workers inicializados
-        printf("RiverD LWAS - Servidor iniciado en puerto %d con %d workers\n", server->port, server->num_workers);
+        printf("RiverD LWAS - Servidor iniciado en puerto %d con %d workers\n", server->port, server->worker_pool.num_workers);
         if (g_logging_enabled) {
-            write_log(1, "RiverD LWAS - Servidor iniciado en puerto %d con %d workers", server->port, server->num_workers);
+            write_log(1, "RiverD LWAS - Servidor iniciado en puerto %d con %d workers", server->port, server->worker_pool.num_workers);
         }
     }
 
     // Inicializar el selector de workers
     worker_selector_t selector;
-    if (init_worker_selector(&selector, server->num_workers) != 0) {
+    if (init_worker_selector(&selector, server->worker_pool.num_workers) != 0) {
         if (g_logging_enabled) {
             write_log(3, "Error al inicializar el selector de workers");
         }
@@ -807,7 +681,7 @@ void* handle_connections(void* arg) {
         check_and_recreate_dead_workers(server);
 
         // Seleccionar un worker disponible - con manejo de workers recreados
-        int worker_idx = select_next_worker(&selector, server->workers, server->num_workers);
+        int worker_idx = select_next_worker_info(&selector, server->worker_pool.workers, server->worker_pool.num_workers);
         if (worker_idx == -1) {
             if (g_logging_enabled) {
                 write_log(2, "No hay workers activos disponibles para procesar la solicitud");
@@ -819,7 +693,7 @@ void* handle_connections(void* arg) {
             continue;
         }
 
-        worker_t *worker = get_worker_by_index(server->workers, worker_idx);
+        worker_info_t *worker = &server->worker_pool.workers[worker_idx];
         if (!worker || !worker->active) {
             if (g_logging_enabled) {
                 write_log(2, "Worker seleccionado no válido o inactivo");
@@ -1104,18 +978,7 @@ int main(int argc, char *argv[]) {
     if (start_server(&g_server) != 0) {
         fprintf(stderr, "Error iniciando el servidor\n");
         // Liberar recursos en caso de error
-        if (g_server.workers) {
-            for (int i = 0; i < g_server.num_workers; i++) {
-                if (g_server.workers[i].socket_fd > 0) {
-                    close(g_server.workers[i].socket_fd);
-                }
-                if (g_server.workers[i].process_id > 0) {
-                    kill(g_server.workers[i].process_id, SIGTERM);
-                    waitpid(g_server.workers[i].process_id, NULL, 0);
-                }
-            }
-            free(g_server.workers);
-        }
+        cleanup_worker_pool(&g_server.worker_pool);
         return EXIT_FAILURE;
     }
 
@@ -1126,28 +989,7 @@ int main(int argc, char *argv[]) {
     cleanup_protocol_system();
 
     // Finalizar workers antes de salir
-    if (g_server.workers) {
-        for (int i = 0; i < g_server.num_workers; i++) {
-            if (g_server.workers[i].socket_fd > 0) {
-                close(g_server.workers[i].socket_fd);
-            }
-            if (g_server.workers[i].process_id > 0) {
-                // Enviar señal SIGTERM para terminar el worker
-                kill(g_server.workers[i].process_id, SIGTERM);
-                // Esperar un momento para que el proceso termine
-                sleep(1);
-                // Verificar si el proceso sigue existiendo y usar SIGKILL si es necesario
-                int status;
-                pid_t result = waitpid(g_server.workers[i].process_id, &status, WNOHANG);
-                if (result == 0) {
-                    // El proceso no ha terminado, enviar SIGKILL
-                    kill(g_server.workers[i].process_id, SIGKILL);
-                    waitpid(g_server.workers[i].process_id, NULL, 0);
-                }
-            }
-        }
-        free(g_server.workers);
-    }
+    cleanup_worker_pool(&g_server.worker_pool);
 
     // Registrar apagado del servidor
     if (g_logging_enabled) {
