@@ -2,6 +2,28 @@
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
 
+## [Versión without-multipart.1.0.4] - 2025-12-09
+
+### Removed
+- **Eliminación completa de la funcionalidad multipart/form-data**: Se ha removido por completo la implementación de procesamiento multipart/form-data
+  - Eliminación de los archivos `multipart.h` y `multipart.c`
+  - Remoción de todas las variables globales relacionadas: `g_max_file_size`, `g_max_files_per_request`, `g_allowed_file_types`, `g_validate_mime_types`
+  - Eliminación de todas las funciones de validación y parseo multipart
+  - Remoción de la sección `[file_limits]` del sistema de configuración
+  - Actualización del `Makefile` para excluir los módulos de multipart
+  - Eliminación de todas las referencias a multipart en los archivos de documentación (READMEs, CHANGELOG, etc.)
+
+### Changed
+- **Reestructuración de la arquitectura para futura implementación de nueva funcionalidad de subida de archivos**:
+  - La eliminación se realizó para preparar el terreno para una nueva arquitectura de subida de archivos de forma completamente reescrita
+  - La nueva arquitectura se implementará con un enfoque más seguro, eficiente y modular
+  - Se mantienen los límites generales de tamaño de solicitud (`g_max_request_size`) como medida de protección básica
+  - Se han actualizado todos los módulos afectados para no depender de la funcionalidad eliminada
+
+### Motivación
+- La funcionalidad multipart original fue removida para permitir una reimplemetación completa de la subida de archivos con una arquitectura más moderna, segura y eficiente
+- Se prepara el terreno para implementar una nueva solución con mejores prácticas de seguridad y rendimiento
+
 ## [Versión 1.0.4] - 2025-12-09
 
 ### Added

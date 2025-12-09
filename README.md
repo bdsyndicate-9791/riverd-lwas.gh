@@ -405,7 +405,6 @@ These examples show how to implement ephemeral workers that run once per request
   - `max_files_per_request`: 10 files
   - `allowed_file_types`: All types allowed
   - `validate_mime_types`: Disabled
-- **Hang prevention**: The server now validates BEFORE processing the request body multipart if it exceeds configured limits
 - **Appropriate response**: If a request exceeds limits, the server responds immediately with `HTTP 413 Payload Too Large` or `HTTP 400 Bad Request`
 - **Route verification**: The system verifies if the destination route exists before processing the request body
 
@@ -415,7 +414,6 @@ These examples show how to implement ephemeral workers that run once per request
 - HTTP request validity is verified before processing
 - Resource controls to prevent excessive consumption
 - **DoS Protection against file uploads**: Configurable limits prevent denial-of-service attacks based on large file uploads
-- **Early Validation**: Multipart requests are validated before completely processing their content
 - **Robust System**: The server does not hang when receiving files that exceed configured limits
 
 ## Author

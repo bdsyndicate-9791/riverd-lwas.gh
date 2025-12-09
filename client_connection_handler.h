@@ -27,7 +27,5 @@ int process_client_request(connection_context_t* context);
 // Función para validar la solicitud antes de procesarla
 int validate_request(const char* request_buffer, size_t bytes_read, const char* client_ip);
 
-// Función para verificar límites de solicitud multipart
-int check_multipart_limits(const char* request_buffer, const char* method, const char* uri);
 
 #endif

@@ -405,7 +405,6 @@ Estos ejemplos muestran cómo implementar workers efímeros que se ejecutan una 
   - `max_files_per_request`: 10 archivos
   - `allowed_file_types`: Todos los tipos permitidos
   - `validate_mime_types`: Deshabilitado
-- **Prevención de cuelgues**: El servidor ahora valida ANTES de procesar el cuerpo de la solicitud multipart si excede los límites configurados
 - **Respuesta adecuada**: Si una solicitud excede los límites, se responde inmediatamente con código `HTTP 413 Payload Too Large` o `HTTP 400 Bad Request`
 - **Verificación de ruta**: El sistema verifica si la ruta objetivo existe antes de procesar el cuerpo de la solicitud
 
@@ -415,7 +414,6 @@ Estos ejemplos muestran cómo implementar workers efímeros que se ejecutan una 
 - Se verifica la validez de las solicitudes HTTP antes de procesarlas
 - Control de recursos para prevenir consumo excesivo
 - **Protección contra DoS por subida de archivos**: Los límites configurables previenen ataques de denegación de servicio basados en subida de archivos grandes
-- **Validación temprana**: Las solicitudes multipart se validan antes de procesar completamente su contenido
 - **Sistema robusto**: El servidor no se cuelga al recibir archivos que exceden los límites configurados
 
 ## Autor

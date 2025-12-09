@@ -51,37 +51,6 @@ int validate_request(const char* request_buffer, size_t bytes_read, const char* 
     return 0;
 }
 
-// Función para verificar límites de solicitud multipart
-int check_multipart_limits(const char* request_buffer, const char* method, const char* uri) {
-    // Verificar si es una solicitud multipart
-    if ((strcmp(method, "POST") == 0 || strcmp(method, "PUT") == 0) &&
-        (strcasestr_public(request_buffer, "Content-Type: multipart/form-data") ||
-         strcasestr_public(request_buffer, "Content-Type:multipart/form-data") ||
-         strcasestr_public(request_buffer, "content-type: multipart/form-data") ||
-         strcasestr_public(request_buffer, "content-type:multipart/form-data"))) {
-
-        // Verificar Content-Length
-        char *content_length_header = strcasestr_public(request_buffer, "Content-Length:");
-        if (content_length_header != NULL) {
-            content_length_header += 15; // Longitud de "Content-Length:"
-            while (*content_length_header == ' ' || *content_length_header == '\t') {
-                content_length_header++;
-            }
-
-            int content_length = atoi(content_length_header);
-
-            // Si Content-Length excede el límite total permitido, rechazar antes de procesar
-            if (content_length > (int)g_max_request_size) {
-                if (g_logging_enabled) {
-                    write_log(2, "Solicitud multipart excede límite total (%d > %zu): %s %s",
-                             content_length, g_max_request_size, method, uri);
-                }
-                return -1; // Indica que excede el límite
-            }
-        }
-    }
-    return 0; // Dentro de los límites
-}
 
 // Función para procesar la solicitud del cliente
 int process_client_request(connection_context_t* context) {
@@ -265,18 +234,6 @@ int process_client_request(connection_context_t* context) {
         return -1;
     }
 
-    // Verificar si es una solicitud multipart que excede límites
-    if (check_multipart_limits(request_buffer, method, uri) != 0) {
-        size_t error_response_len;
-        char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
-        if (error_response) {
-            send(context->client_socket, error_response, error_response_len, 0);
-            free(error_response);
-        }
-        close(context->client_socket);
-        unregister_connection(context->client_ip);
-        return -1;
-    }
 
     if (g_logging_enabled) {
         // Extraer la ruta de la solicitud HTTP para el log
