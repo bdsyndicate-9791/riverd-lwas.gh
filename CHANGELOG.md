@@ -20,9 +20,13 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Mejoras en la gestión de memoria y recursos
 
 ### Documentation
-- Archivo `Diagrama.txt` que contiene diagrama de flujo ASCII detallando el camino de comunicación con workers
+- Archivo `diagramas/Comunicacion_Workers.txt` (renombrado de `Diagrama.txt`) que contiene diagrama de flujo ASCII detallando el camino de comunicación con workers
   - Incluye referencias específicas a archivos y líneas de código
   - Muestra el flujo desde recepción de solicitud hasta ejecución de `send_request_to_worker()` y `receive_response_from_worker_dynamic()`
+- Archivo `diagramas/Spawn_Worker_Process.txt` (renombrado de `Diarama_SWP.txt`) que detalla el proceso de creación y ejecución de workers
+  - Muestra el flujo completo desde `main()` hasta `execv()` donde se ejecuta el archivo del worker
+  - Incluye detalles de archivos, funciones y números de línea específicos
+  - Documenta cómo se pasan el archivo del worker y el socket como argumentos al proceso
 
 ### Fixed
 - Eliminación de duplicación de código en la gestión de workers

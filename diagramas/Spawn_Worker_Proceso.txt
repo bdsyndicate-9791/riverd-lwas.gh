@@ -1,0 +1,124 @@
+DIAGRAMA DE FLUJO: CREACIÓN Y EJECUCIÓN DE WORKER (Spawn Worker Process)
+
++------------------------------------------------------------------+
+|                        MAIN()                                    |
+| File: riverd.c                                                   |
+| Line: ~960                                                       |
+| Func: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | 1. Inicialización del servidor
+         | - Parsea argumentos de línea de comandos
+         | - Lee archivo de configuración
+         | - Establece g_worker_path desde config
+         v
++------------------------------------------------------------------+
+|                    INIT_SERVER()                                 |
+| File: riverd.c                                                   |
+| Line: ~100                                                       |
+| Func: init_server()                                              |
++--------+--------------------------------------------------------+
+         |
+         | 2. Inicializa estructuras básicas
+         | - Inicializa app_server_t
+         | - No crea workers aún
+         v
++------------------------------------------------------------------+
+|                    START_SERVER()                                |
+| File: riverd.c                                                   |
+| Line: ~210                                                       |
+| Func: start_server()                                             |
++--------+--------------------------------------------------------+
+         |
+         | 3. Crea socket del servidor
+         | - Abre puerto de escucha
+         | - Inicializa sistema de señal
+         v
++------------------------------------------------------------------+
+|                HANDLE_CONNECTIONS()                              |
+| File: riverd.c                                                   |
+| Line: ~250                                                       |
+| Func: handle_connections()                                       |
++--------+--------------------------------------------------------+
+         |
+         | 4. Verifica workers disponibles
+         | - Checa si server->worker_pool.workers == NULL
+         | - Si no hay workers, inicializa
+         v
++------------------------------------------------------------------+
+|                  INIT_WORKERS()                                  |
+| File: riverd.c                                                   |
+| Line: ~125                                                       |
+| Func: init_workers()                                             |
++--------+--------------------------------------------------------+
+         |
+         | 5. Determina número de workers
+         | - Obtiene g_configured_num_workers
+         | - Lee desde archivo de configuración
+         v
++------------------------------------------------------------------+
+|              INIT_WORKER_POOL()                                  |
+| File: worker_manager.c                                           |
+| Line: ~30                                                       |
+| Func: init_worker_pool()                                         |
++--------+--------------------------------------------------------+
+         |
+         | 6. Inicializa estructura del pool
+         | - Asigna memoria para array de workers
+         | - Inicializa estructuras vacías
+         v
++------------------------------------------------------------------+
+|                CREATE_WORKER()                                   |
+| File: worker_manager.c                                           |
+| Line: ~45                                                       |
+| Func: create_worker()                                            |
++--------+--------------------------------------------------------+
+         |
+         | 7. Crea socketpair para comunicación
+         | - socketpair(AF_UNIX, SOCK_STREAM, 0, socket_pair)
+         | - Inicializa datos del worker_info_t
+         v
++------------------------------------------------------------------+
+|             SPAWN_WORKER_PROCESS()                               |
+| File: worker_manager.c                                           |
+| Line: ~270                                                      |
+| Func: spawn_worker_process()                                     |
++--------+--------------------------------------------------------+
+         |
+         | 8. Ejecución del proceso worker
+         | - Realiza fork() para crear proceso hijo
+         | - En proceso hijo:
+         v
++------------------------------------------------------------------+
+|                 PROCESS CHILD (Worker Creation)                  |
+| File: worker_manager.c                                           |
+| Line: ~275                                                      |
+| Func: spawn_worker_process() en proceso hijo                     |
++--------+--------------------------------------------------------+
+         |
+         | 9. Preparación de argumentos
+         | - args[0] = g_binary_path (intérprete: /usr/bin/php)
+         | - args[1] = g_worker_path (script: simple_php_worker.php) 
+         | - args[2] = socket_fd (descriptor del socketpair)
+         | - args[3] = NULL (terminador)
+         v
++------------------------------------------------------------------+
+|                    EXECV() - EXECUTION                           |
+| File: worker_manager.c                                           |
+| Line: 290 (approx.)                                              |
+| Func: execv(g_binary_path, args)                                 |
++--------+--------------------------------------------------------+
+         |
+         | 10. REEMPLAZO DE PROCESO
+         | - El proceso hijo deja de ser parte de RiverD
+         | - SE CONVIERTE EN: /usr/bin/php simple_php_worker.php <socket_fd>
+         | - El worker comienza a ejecutar el script PHP
+         | - Comienza a escuchar en el socket_fd
+         v
++------------------------------------------------------------------+
+|                   WORKER RUNNING                                 |
+| File: (worker script)                                           |
+| Line: (código del worker)                                       |
+| El worker recibe solicitudes a través del socket_fd             |
+| y responde al servidor padre usando el mismo socket             |
++------------------------------------------------------------------+
