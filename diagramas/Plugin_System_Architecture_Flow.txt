@@ -1,0 +1,243 @@
+DIAGRAMA DE FLUJO: SISTEMA DE PLUGINS DE RIVERD LWAS
+
++------------------------------------------------------------------+
+|                        MAIN()                                    |
+| File: riverd.c                                                   |
+| Line: ~960                                                       |
+| Func: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | 1. Inicialización del servidor
+         | - Parsea argumentos de línea de comandos
+         | - Lee archivo de configuración
+         | - Inicialización de sistemas básicos
+         v
++------------------------------------------------------------------+
+|                INIT_PLUGIN_SYSTEM()                              |
+| File: plugin_manager.c                                           |
+| Line: ~50                                                        |
+| Func: init_plugin_system()                                       |
++--------+--------------------------------------------------------+
+         |
+         | 2. Inicialización del sistema de plugins
+         | - Inicializa estructura de administración de plugins
+         | - Crea arrays y estructuras para registro de plugins
+         | - Establece callbacks para carga/descarga dinámica
+         v
++------------------------------------------------------------------+
+|            REGISTER_DEFAULT_PLUGINS()                            |
+| File: plugin_manager.c                                           |
+| Line: ~80                                                        |
+| Func: register_default_plugins()                                 |
++--------+--------------------------------------------------------+
+         |
+         | 3. Registro de plugins por defecto
+         | - Plugin HTTP/2
+         | - Plugin de Logging
+         | - Plugin de Seguridad
+         | - Otros plugins base del sistema
+         v
++------------------------------------------------------------------+
+|             LOAD_EXTERNAL_PLUGINS                                |
+| File: plugin_manager.c                                           |
+| Line: ~120                                                       |
+| Func: load_external_plugins_from_config()                        |
++--------+--------------------------------------------------------+
+         |
+         | 4. Carga de plugins externos desde configuración
+         | - Lee sección [PLUGINS] del archivo INI
+         | - Carga archivos .so/.dll dinámicamente
+         | - Verifica compatibilidad y firma de plugins
+         v
++------------------------------------------------------------------+
+|               VALIDATE_PLUGIN_INTEGRITY                           |
+| File: plugin_manager.c                                           |
+| Line: ~150                                                       |
+| Func: validate_loaded_plugins()                                  |
++--------+--------------------------------------------------------+
+         |
+         | 5. Validación de integridad de plugins
+         | - Verifica versión de API compatible
+         | - Comprueba funciones obligatorias
+         | - Verifica permisos y seguridad
+         | - Ejecuta tests de integración básicos
+         v
++------------------------------------------------------------------+
+|                ACTIVATE_PLUGINS                                  |
+| File: plugin_manager.c                                           |
+| Line: ~180                                                       |
+| Func: activate_plugins()                                         |
++--------+--------------------------------------------------------+
+         |
+         | 6. Activación de plugins
+         | - Llama a función init() de cada plugin
+         | - Configura interfaces y callbacks
+         | - Inicializa recursos específicos de plugins
+         v
++------------------------------------------------------------------+
+|          DETERMINACIÓN DE TIPO DE EVENTO                         |
+| File: main loop en handle_connections()                          |
++--------+--------------------------------------------------------+
+         |                                    |                    |
+         |                                    |                    |
+         | HTTP REQUEST                       | PROTOCOL           |
+         |                                    | HANDLER            |
+         |                                    |                    |
+         v                                    v                    |
++-----------------------+    +---------------------------+         |
+|                      |    |                          |         |
+| PROCESS_HTTP_REQUEST |    | PROTOCOL_HANDLER_PLUGIN  |         |
+|                      |    |                          |         |
++--------+-------------+    +--------+-----------------+         |
+         |                         |                            |
+         | 7. Bifurcación por       | 8. Bifurcación por         |
+         | evento HTTP              | tipo de protocolo          |
+         |                          |                            |
+         |                          |                            |
+         v                          v                            |
++-----------------------+    +---------------------------+      |
+|                      |    |                          |      |
+| CALL_HTTP_PLUGINS    |    | SELECT_PROTOCOL_PLUGIN    |      |
+| - HTTP Validation    |    | - HTTP/1.1               |      |
+| - HTTP Parsing       |    | - HTTP/2                 |      |
+| - Request Routing    |    | - HTTP/3                 |      |
+| - Header Processing  |    | - Custom Protocols       |      |
++--------+-------------+    +--------+-----------------+      |
+         |                         |                            |
+         |                         |                            |
+         v                         v                            |
++-----------------------+    +---------------------------+      |
+|                      |    |                          |      |
+| RESPONSE GENERATION  |    | PROTOCOL SPECIFIC        |      |
+| - Static Files       |    | PROCESSING               |      |
+| - Dynamic Content    |    | - Multiplexing (HTTP/2)  |      |
+| - Error Handling     |    | - Compression            |      |
+| - Caching            |    | - Authentication         |      |
++--------+-------------+    +--------+-----------------+      |
+         |                         |                            |
+         |                         |                            |
+         v                         v                            |
++-----------------------+    +---------------------------+      |
+|                      |    |                          |      |
+| SEND_RESPONSE_TO_    |    | FORMAT ACCORDING TO      |      |
+| CLIENT()             |    | PROTOCOL                 |      |
+| File: riverd.c       |    |                          |      |
+| Line: ~800           |    |                          |      |
++-----------------------+    +---------------------------+      |
+         |                                    |                   |
+         |                                    |                   |
+         |                                    v                   |
+         |                    +---------------------------+        |
+         |                    |                          |        |
+         |                    | SEND_RESPONSE_TO_CLIENT  |        |
+         |                    |                          |        |
+         |                    +---------------------------+        |
+         |                                    |                   |
+         |                                    |                   |
+         |                                    v                   |
+         |                    +----------------------------------+
+         |                    | CLEANUP PROTOCOL RESOURCES      |
+         |                    | - Release protocol-specific     |
+         |                    |   buffers and connections       |
+         |                    | - Manage keep-alive             |
+         |                    | - Handle connection pooling     |
+         |                    +----------------------------------+
+         |                                    |
+         |                                    |
+         v                                    v
++-----------------------+    +---------------------------+
+| CLOSE_CONNECTION()    |<---+ CLOSE_CONNECTION()        |
+| File: riverd.c        |    | File: protocol_handler.c  |
+| Line: ~800            |    | Line: ~400               |
++-----------------------+    +---------------------------+
+         |
+         | 9. Limpieza de conexiones
+         | - Cierra sockets
+         | - Libera recursos
+         | - Actualiza contadores
+         | - Registra métricas
+         v
++------------------------------------------------------------------+
+|                PLUGIN MONITORING & MANAGEMENT                    |
+| File: plugin_manager.c                                           |
+| Line: ~250                                                       |
+| Func: monitor_plugins_runtime()                                  |
++--------+--------------------------------------------------------+
+         |
+         | 10. Monitorización en tiempo de ejecución
+         | - Verifica estado de plugins activos
+         | - Recarga plugins si es necesario
+         | - Maneja fallos de plugins
+         | - Registra actividad de plugins
+         | - Reporta métricas de rendimiento
+         v
++--------+--------------------------------------------------------+
+|                SHUTDOWN SEQUENCE                                |
+| File: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | 11. Secuencia de apagado
+         | - Desactiva plugins
+         | - Llama a función cleanup() de cada plugin
+         | - Libera recursos de plugins
+         | - Finaliza sistema de plugins
+         v
++------------------------------------------------------------------+
+|               SYSTEM SHUTDOWN COMPLETE                            |
++------------------------------------------------------------------+
+
+TIPOS DE PLUGINS SOPORTADOS:
+
+┌────────────────────────────────────────────────────────────────┐
+│ HTTP Processing Plugins:                                         │
+│ ├── Request Validation Plugin: Valida entradas HTTP              │
+│ ├── Authentication Plugin: Gestión de autenticación              │
+│ ├── Authorization Plugin: Gestión de autorización                │
+│ ├── Caching Plugin: Caché de contenido HTTP                      │
+│ └── Logging Plugin: Registro de actividad HTTP                   │
+│                                                                │
+│ Protocol Handling Plugins:                                       │
+│ ├── HTTP/2 Plugin: Soporte para HTTP/2 con multiplexado         │
+│ ├── WebSocket Plugin: Soporte para conexiones WebSocket         │
+│ ├── HTTP/3 Plugin: Soporte para HTTP/3 (QUIC)                   │
+│ └── Custom Protocol Plugin: Protocolos personalizados            │
+│                                                                │
+│ Communication Protocol Plugins:                                  │
+│ ├── SocketPair Plugin: Comunicación con workers persistentes    │
+│ ├── CGI Protocol Plugin: Comunicación CGI (efímeros)             │
+│ ├── FastCGI Protocol Plugin: Comunicación FastCGI                │
+│ └── Custom Comm Plugin: Protocolos personalizados                │
+│                                                                │
+│ Security Plugins:                                                │
+│ ├── Rate Limiting Plugin: Control de peticiones por IP          │
+│ ├── Firewall Plugin: Filtrado de tráfico                        │
+│ ├── SSL/TLS Plugin: Encriptación y certificados                 │
+│ └── DDoS Protection Plugin: Protección contra ataques           │
+└────────────────────────────────────────────────────────────────┘
+
+PUNTO DE INYECCIÓN DE PLUGINS:
+
+┌────────────────────────────────────────────────────────────────┐
+│ 1. Pre-request: Antes de procesar solicitud HTTP                │
+│ 2. Request Processing: Durante análisis de solicitud            │
+│ 3. Worker Selection: Antes de seleccionar worker                │
+│ 4. Communication: Durante comunicación con worker              │
+│ 5. Response Processing: Durante procesamiento de respuesta      │
+│ 6. Post-response: Tras enviar respuesta al cliente              │
+│ 7. Connection Close: Durante cierre de conexión                 │
+└────────────────────────────────────────────────────────────────┘
+
+ESTRUCTURA DE UN PLUGIN TÍPICO:
+
+┌─ plugin_interface_t ───────────────────────────────────────────┐
+│ const char* name;        // Nombre del plugin                   │
+│ const char* version;     // Versión del plugin                  │
+│ int api_version;         // Versión de API soportada            │
+│ int type;                // Tipo del plugin (HTTP, PROTOCOL, etc.) │
+│                                                                 │
+│ // Funciones del plugin                                         │
+│ int (*init)(void* config);                                     │
+│ int (*process_request)(void* request_data, void** response_data);│
+│ int (*cleanup)(void);                                          │
+│ void* (*get_interface)(const char* interface_name);            │
+└────────────────────────────────────────────────────────────────┘

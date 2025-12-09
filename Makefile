@@ -3,7 +3,7 @@ CFLAGS=-D_GNU_SOURCE -Wall -Wextra -std=c99
 LDFLAGS=
 
 # Archivos para la aplicación principal
-SOURCES=riverd.c logging.c resource_control.c utils.c config.c http_protocol.c protocol_selector.c plugin_manager.c http2_plugin.c communication_layer.c worker_manager.c worker_selector.c protocol_router.c multipart.c
+SOURCES=riverd.c logging.c resource_control.c utils.c config.c http_protocol.c protocol_selector.c plugin_manager.c http2_plugin.c communication_layer.c worker_manager.c worker_selector.c protocol_router.c multipart.c response_handler.c client_connection_handler.c
 LIB_OBJECTS=$(SOURCES:.c=.o)
 
 # Archivo de prueba

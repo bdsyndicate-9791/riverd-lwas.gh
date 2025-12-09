@@ -2,6 +2,23 @@
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
 
+## [Versión 1.0.4] - 2025-12-09
+
+### Added
+- Nuevos módulos `response_handler` y `client_connection_handler` para modularizar la lógica de manejo de conexiones
+  - Funciones para crear respuestas de error según el protocolo HTTP
+  - Lógica para enviar respuestas al cliente usando la implementación correcta según el protocolo
+  - Estructura modular preparada para inyección de plugins de protocolo
+
+### Changed
+- Eliminación del hardcodeo de protocolo HTTP/1.1
+  - Reemplazo de mensajes de error hardcodeados por funciones genéricas
+  - Implementación de lógica para enviar respuestas según el protocolo detectado
+  - Modularización completa de la función `handle_connections` en funciones especializadas
+- Actualización del Makefile para incluir nuevos módulos
+- Reorganización de la lógica de manejo de solicitudes para preparar soporte a múltiples protocolos HTTP
+- Mejoras en la arquitectura para permitir futura extensibilidad con plugins de protocolo
+
 ## [Versión 1.0.3] - 2025-12-08
 
 ### Added

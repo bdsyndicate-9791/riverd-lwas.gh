@@ -23,6 +23,8 @@
 #include "worker_selector.h"
 #include "protocol_router.h"
 #include "multipart.h"
+#include "response_handler.h"
+#include "client_connection_handler.h"
 #include <ctype.h>
 
 // Variable global para la interfaz del servidor (para plugins)
@@ -373,11 +375,12 @@ void* handle_connections(void* arg) {
                                 write_log(2, "Solicitud HTTP rechazada - Content-Length excede límite: %d (máximo: %zu)",
                                          content_length, g_max_request_size);
                             }
-                            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
-                                                         "Content-Length: 0\r\n"
-                                                         "Connection: close\r\n"
-                                                         "\r\n";
-                            send(client_socket, error_response, strlen(error_response), 0);
+                            size_t error_response_len;
+                            char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
+                            if (error_response) {
+                                send(client_socket, error_response, error_response_len, 0);
+                                free(error_response);
+                            }
                             close(client_socket);
                             // Desregistrar la conexión ya que fue rechazada
                             unregister_connection(client_ip);
@@ -396,11 +399,12 @@ void* handle_connections(void* arg) {
                                     write_log(2, "Solicitud multipart rechazada - tamaño excede límite: %d > %zu",
                                              content_length, g_max_request_size);
                                 }
-                                const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
-                                                             "Content-Length: 0\r\n"
-                                                             "Connection: close\r\n"
-                                                             "\r\n";
-                                send(client_socket, error_response, strlen(error_response), 0);
+                                size_t error_response_len;
+                                char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
+                                if (error_response) {
+                                    send(client_socket, error_response, error_response_len, 0);
+                                    free(error_response);
+                                }
                                 close(client_socket);
                                 // Desregistrar la conexión ya que fue rechazada
                                 unregister_connection(client_ip);
@@ -419,11 +423,12 @@ void* handle_connections(void* arg) {
                                 write_log(2, "Solicitud HTTP rechazada - Tamaño total excede límite: %zu",
                                          headers_size + content_length);
                             }
-                            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
-                                                         "Content-Length: 0\r\n"
-                                                         "Connection: close\r\n"
-                                                         "\r\n";
-                            send(client_socket, error_response, strlen(error_response), 0);
+                            size_t error_response_len;
+                            char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
+                            if (error_response) {
+                                send(client_socket, error_response, error_response_len, 0);
+                                free(error_response);
+                            }
                             close(client_socket);
                             // Desregistrar la conexión ya que fue rechazada
                             unregister_connection(client_ip);
@@ -442,11 +447,12 @@ void* handle_connections(void* arg) {
             if (g_logging_enabled) {
                 write_log(2, "Solicitud HTTP rechazada - tamaño excede límite: %zu", max_request_size);
             }
-            const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
-                                         "Content-Length: 0\r\n"
-                                         "Connection: close\r\n"
-                                         "\r\n";
-            send(client_socket, error_response, strlen(error_response), 0);
+            size_t error_response_len;
+            char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
+            if (error_response) {
+                send(client_socket, error_response, error_response_len, 0);
+                free(error_response);
+            }
             close(client_socket);
             // Desregistrar la conexión ya que fue rechazada
             unregister_connection(client_ip);
@@ -490,11 +496,12 @@ void* handle_connections(void* arg) {
             if (g_logging_enabled) {
                 write_log(2, "Error al parsear línea de solicitud: %s", request_line);
             }
-            const char *error_response = "HTTP/1.1 400 Bad Request\r\n"
-                                         "Content-Length: 0\r\n"
-                                         "Connection: close\r\n"
-                                         "\r\n";
-            send(client_socket, error_response, strlen(error_response), 0);
+            size_t error_response_len;
+            char* error_response = create_error_response_for_protocol(1, 400, &error_response_len);
+            if (error_response) {
+                send(client_socket, error_response, error_response_len, 0);
+                free(error_response);
+            }
             close(client_socket);
             unregister_connection(client_ip);
             continue;
@@ -523,11 +530,12 @@ void* handle_connections(void* arg) {
                         write_log(2, "Solicitud multipart excede límite total (%d > %zu): %s %s",
                                  content_length, g_max_request_size, method, uri);
                     }
-                    const char *error_response = "HTTP/1.1 413 Payload Too Large\r\n"
-                                                 "Content-Length: 0\r\n"
-                                                 "Connection: close\r\n"
-                                                 "\r\n";
-                    send(client_socket, error_response, strlen(error_response), 0);
+                    size_t error_response_len;
+                    char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
+                    if (error_response) {
+                        send(client_socket, error_response, error_response_len, 0);
+                        free(error_response);
+                    }
                     close(client_socket);
                     unregister_connection(client_ip);
                     continue;
@@ -608,11 +616,12 @@ void* handle_connections(void* arg) {
                                             write_log(2, "Solicitud multipart excede límite de archivos (%d > %d): %s %s",
                                                      count, g_max_files_per_request, method, uri);
                                         }
-                                        const char *error_response = "HTTP/1.1 400 Bad Request\r\n"
-                                                                     "Content-Length: 0\r\n"
-                                                                     "Connection: close\r\n"
-                                                                     "\r\n";
-                                        send(client_socket, error_response, strlen(error_response), 0);
+                                        size_t error_response_len;
+                                        char* error_response = create_error_response_for_protocol(1, 400, &error_response_len);
+                                        if (error_response) {
+                                            send(client_socket, error_response, error_response_len, 0);
+                                            free(error_response);
+                                        }
                                         close(client_socket);
                                         unregister_connection(client_ip);
                                         free(boundary);
@@ -754,11 +763,12 @@ void* handle_connections(void* arg) {
             check_and_recreate_dead_workers(server);
 
             // Enviar mensaje de error al cliente
-            const char *error_response = "HTTP/1.1 503 Service Unavailable\r\n"
-                                         "Content-Length: 0\r\n"
-                                         "Connection: close\r\n"
-                                         "\r\n";
-            send(client_socket, error_response, strlen(error_response), 0);
+            size_t error_response_len;
+            char* error_response = create_error_response_for_protocol(1, 503, &error_response_len);
+            if (error_response) {
+                send(client_socket, error_response, error_response_len, 0);
+                free(error_response);
+            }
         } else if (comm_result.success) {
             // Adaptar la respuesta del worker al protocolo original del cliente
             protocol_router_response_t* http_response = adapt_response_for_client(dynamic_response_buffer.data, http_request);
@@ -796,7 +806,8 @@ void* handle_connections(void* arg) {
                     }
                 }
 
-                send(client_socket, http_response->raw_data, http_response->length, 0);
+                // Enviar respuesta al cliente usando la lógica de protocolo
+                send_response_to_client_by_protocol(client_socket, http_response, http_request);
 
                 // Liberar recursos de la respuesta adaptada
                 free(http_response->raw_data);
@@ -807,7 +818,11 @@ void* handle_connections(void* arg) {
                     write_log(2, "No se pudo adaptar la respuesta para el protocolo original, usando respuesta directa");
                 }
 
-                send(client_socket, dynamic_response_buffer.data, comm_result.bytes_transferred, 0);
+                // Procesar respuesta directamente según el protocolo original
+                process_response_by_protocol(client_socket,
+                                          dynamic_response_buffer.data,
+                                          comm_result.bytes_transferred,
+                                          http_request);
             }
         }
 
