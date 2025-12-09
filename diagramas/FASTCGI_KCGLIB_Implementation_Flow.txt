@@ -1,0 +1,150 @@
+DIAGRAMA DE FLUJO: IMPLEMENTACIÓN DE PROTOCOLO FASTCGI CON KCGLIB
+
+DESCRIPCIÓN GENERAL:
+Este diagrama detalla cómo se implementaría el protocolo FastCGI usando la biblioteca kcgi como base.
+A diferencia del protocolo CGI que crea un nuevo proceso por cada solicitud, FastCGI mantiene workers persistentes
+que pueden manejar múltiples solicitudes a través de una conexión persistente.
+kcgi proporciona soporte nativo para ambos protocolos, permitiendo una implementación elegante.
+
+FLUJO PRINCIPAL:
+1. Lectura de COMMUNICATION_TYPE = FASTCGI desde archivo de configuración
+2. Creación de workers persistentes con conexiones FastCGI
+3. Reutilización de workers para múltiples solicitudes
+4. Procesamiento eficiente de solicitudes con la capa de FastCGI de kcgi
+5. Envío de respuestas al cliente
+
++------------------------------------------------------------------+
+|                        MAIN()                                    |
+| File: riverd.c                                                   |
+| Line: ~960                                                       |
+| Func: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | 1. Inicialización del servidor
+         | - Parsea argumentos de línea de comandos
+         | - Lee archivo de configuración
+         | - Detecta COMMUNICATION_TYPE = FASTCGI en archivo de config
+         v
++------------------------------------------------------------------+
+|                    INIT_SERVER()                                 |
+| File: riverd.c                                                   |
+| Line: ~100                                                       |
+| Func: init_server()                                              |
++--------+--------------------------------------------------------+
+         |
+         | 2. Inicialización estructuras básicas
+         | - Inicializa app_server_t
+         | - No crea workers aún (esto se hará más tarde)
+         v
++------------------------------------------------------------------+
+|                    START_SERVER()                                |
+| File: riverd.c                                                   |
+| Line: ~210                                                       |
+| Func: start_server()                                             |
++--------+--------------------------------------------------------+
+         |
+         | 3. Creación de socket del servidor
+         | - Abre puerto de escucha
+         | - Inicializa sistema de señal
+         v
++------------------------------------------------------------------+
+|                HANDLE_CONNECTIONS()                              |
+| File: riverd.c                                                   |
+| Line: ~250                                                       |
+| Func: handle_connections()                                       |
++--------+--------------------------------------------------------+
+         |
+         | 4. Recepción de solicitud HTTP del cliente
+         | - Acepta conexión
+         | - Lee solicitud HTTP
+         | - Parsea solicitud
+         v
++------------------------------------------------------------------+
+|              DETERMINACIÓN DEL PROTOCOLO                         |
+| File: riverd.c                                                   |
+| Line: ~720                                                       |
+| [LECTURA DE CONFIGURACIÓN: COMMUNICATION_TYPE = FASTCGI]         |
++--------+--------------------------------------------------------+
+         |
+         | 5. DECISIÓN DE PROTOCOLO
+         | - Si COMMUNICATION_TYPE = FASTCGI
+         | - INICIALIZAR WORKERS PERSISTENTES CON PROTOCOLO FASTCGI
+         v
++------------------------------------------------------------------+
+|         INIT_WORKERS_PERSISTENTES_FASTCGI                          |
+| File: fastcgi_kcgi_adapter.c                                      |
+| Line: ~50                                                        |
+| Func: init_fastcgi_workers()                                      |
++--------+--------------------------------------------------------+
+         |
+         | 6. Crear workers persistentes para FastCGI
+         | - Inicializar conexión FastCGI
+         | - Establecer comunicación persistente con workers
+         | - kcgi maneja el protocolo FastCGI y multiplexado de solicitudes
+         v
++------------------------------------------------------------------+
+|              CREACIÓN DE WORKER FASTCGI                           |
+| File: fastcgi_kcgi_adapter.c                                      |
+| Line: ~100                                                       |
+| Func: create_fastcgi_worker()                                     |
++--------+--------------------------------------------------------+
+         |
+         | 7. Crear proceso para worker FastCGI
+         | - fork() para nuevo proceso
+         | - En hijo: configurar conexión FastCGI con kcgi
+         | - worker FastCGI escucha una conexión persistente
+         | - kcgi maneja el protocolo de multiplexado FastCGI
+         v
++------------------------------------------------------------------+
+|                ENVIAR SOLICITUD FASTCGI                           |
+| File: fastcgi_kcgi_adapter.c                                      |
+| Line: ~150                                                       |
+| Func: send_fastcgi_request()                                      |
++--------+--------------------------------------------------------+
+         |
+         | 8. kcgi envía solicitud usando protocolo FastCGI
+         | - Conversión de solicitud HTTP a formato FastCGI
+         | - Multiplexado de múltiples solicitudes por conexión
+         | - Envío eficiente de solicitud al worker persistente
+         v
++------------------------------------------------------------------+
+|              RECIBIR RESPUESTA FASTCGI                            |
+| File: fastcgi_kcgi_adapter.c                                      |
+| Line: ~180                                                       |
+| Func: receive_fastcgi_response()                                  |
++--------+--------------------------------------------------------+
+         |
+         | 9. kcgi recibe respuesta del worker FastCGI
+         | - Procesa respuesta según protocolo FastCGI
+         | - Desmultiplexa la respuesta
+         | - Extrae respuesta HTTP para cliente
+         v
++------------------------------------------------------------------+
+|           ENVÍO DE RESPUESTA AL CLIENTE                           |
+| File: riverd.c                                                   |
+| Line: ~800                                                       |
+| Func: send_response_to_client()                                  |
++--------+--------------------------------------------------------+
+         |
+         | 10. Enviar respuesta HTTP al cliente
+         | - Asegurar formato HTTP correcto
+         | - Cerrar conexión si es necesario
+         v
++------------------------------------------------------------------+
+|              MONITOREO DE WORKERS FASTCGI                         |
+| File: fastcgi_kcgi_adapter.c                                      |
+| Line: ~220                                                       |
+| Func: monitor_fastcgi_workers()                                   |
++--------+--------------------------------------------------------+
+         |
+         | 11. Monitorear workers FastCGI
+         | - Verificar estado de conexiones FastCGI
+         | - Recrear workers si desconectan
+         | - Gestionar carga y balanceo de solicitudes
+         v
++------------------------------------------------------------------+
+|                    CONEXIÓN CERRADA                              |
+| El cliente recibe respuesta y la conexión se cierra              |
+| El worker FastCGI permanece activo para otras solicitudes         |
+| (El worker FastCGI puede manejar múltiples solicitudes por conexión)|
++------------------------------------------------------------------+

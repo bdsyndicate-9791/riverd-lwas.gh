@@ -1,0 +1,179 @@
+DIAGRAMA DE FLUJO: IMPLEMENTACIÓN DE PROTOCOLO CGI CON KCGLIB (CONFIGURABLE)
+
+DESCRIPCIÓN GENERAL:
+Este diagrama muestra cómo se implementaría el protocolo CGI como una alternativa configurable al protocolo SOCKETPAIR.
+Muestra el flujo que se seguiría cuando COMMUNICATION_TYPE=CGI en el archivo de configuración.
+En lugar de mantener workers persistentes, para cada solicitud se crearía un nuevo proceso CGI,
+se le pasarían las variables de entorno CGI según RFC 3875, y se capturaría su salida STDOUT para enviarla al cliente.
+El código fuente de kcgi se integraría directamente en RiverD para implementar esta funcionalidad.
+
+FLUJO PRINCIPAL:
+1. Lectura de COMMUNICATION_TYPE desde archivo de configuración (CGI o FASTCGI)
+2. Configuración del comportamiento de workers (efímeros para CGI, persistentes para FASTCGI)
+3. Procesamiento de solicitudes con funciones de kcgi
+4. Establecimiento de variables de entorno CGI o comunicación FastCGI según el protocolo
+5. Ejecución del worker y captura de respuesta
+6. Envío de respuesta al cliente
+
++------------------------------------------------------------------+
+|                        MAIN()                                    |
+| File: riverd.c                                                   |
+| Line: ~960                                                       |
+| Func: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | 1. Inicialización del servidor
+         | - Parsea argumentos de línea de comandos
+         | - Lee archivo de configuración
+         | - Establece g_worker_path desde config
+         | - Detecta COMMUNICATION_TYPE = CGI en archivo de config
+         v
++------------------------------------------------------------------+
+|                    INIT_SERVER()                                 |
+| File: riverd.c                                                   |
+| Line: ~100                                                       |
+| Func: init_server()                                              |
++--------+--------------------------------------------------------+
+         |
+         | 2. Inicializa estructuras básicas
+         | - Inicializa app_server_t
+         | - No crea workers aún
+         v
++------------------------------------------------------------------+
+|                    START_SERVER()                                |
+| File: riverd.c                                                   |
+| Line: ~210                                                       |
+| Func: start_server()                                             |
++--------+--------------------------------------------------------+
+         |
+         | 3. Crea socket del servidor
+         | - Abre puerto de escucha
+         | - Inicializa sistema de señal
+         v
++------------------------------------------------------------------+
+|                HANDLE_CONNECTIONS()                              |
+| File: riverd.c                                                   |
+| Line: ~250                                                       |
+| Func: handle_connections()                                       |
++--------+--------------------------------------------------------+
+         |
+         | 4. Recibe solicitud HTTP del cliente
+         | - Acepta conexión
+         | - Lee solicitud HTTP
+         | - Parsea solicitud
+         v
++------------------------------------------------------------------+
+|                 DETERMINACIÓN DEL PROTOCOLO                      |
+| File: riverd.c                                                   |
+| Line: ~720                                                       |
+| [LECTURA DE CONFIGURACIÓN: COMMUNICATION_TYPE = CGI]            |
++--------+--------------------------------------------------------+
+         |
+         | 5. DECISIÓN DE PROTOCOLO
+         | - Si COMMUNICATION_TYPE = CGI
+         | - CARGAR KCGLIB PARA MANEJO DE CGI
+         | - No crear workers persistentes
+         v
++------------------------------------------------------------------+
+|              INICIAR SESIÓN KCGLIB                               |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~50                                                        |
+| Func: kcgi_init_session()                                        |
++--------+--------------------------------------------------------+
+         |
+         | 6. Adaptar solicitud HTTP a formato CGI
+         | - Crear estructura ckreq de kcgi
+         | - Mapear encabezados HTTP a variables de entorno CGI
+         | - Preparar stdin para worker CGI
+         v
++------------------------------------------------------------------+
+|                PREPARACIÓN DE VARIABLES CGI                      |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~80                                                        |
+| Func: prepare_cgi_environment()                                  |
++--------+--------------------------------------------------------+
+         |
+         | 7. Crear variables de entorno CGI según RFC 3875:
+         | - REQUEST_METHOD, SCRIPT_NAME, QUERY_STRING
+         | - CONTENT_TYPE, CONTENT_LENGTH, SERVER_NAME
+         | - SERVER_PORT, SERVER_PROTOCOL, GATEWAY_INTERFACE
+         | - REMOTE_ADDR, HTTP_* headers
+         v
++------------------------------------------------------------------+
+|              CREAR PROCESO WORKER CON KCGLIB                     |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~120                                                       |
+| Func: create_cgi_worker_kcgi()                                   |
++--------+--------------------------------------------------------+
+         |
+         | 8. Crear proceso para ejecutar worker con kcgi
+         | - fork() para nuevo proceso
+         | - En hijo: ejecutar worker real
+         | - worker recibe variables CGI a través de kcgi
+         | - worker envía respuesta a través de stdout
+         v
++------------------------------------------------------------------+
+|             ENVÍO DE SOLICITUD AL WORKER                         |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~150                                                       |
+| Func: send_request_to_cgi_worker()                               |
++--------+--------------------------------------------------------+
+         |
+         | 9. Pasar solicitud al worker a través de kcgi
+         | - kcgi maneja stdin/stdout/stderr
+         | - Envía datos de solicitud al worker
+         | - Worker procesa la solicitud usando kcgi
+         v
++------------------------------------------------------------------+
+|           RECEPCIÓN DE RESPUESTA DEL WORKER                      |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~180                                                       |
+| Func: receive_response_from_cgi_worker()                         |
++--------+--------------------------------------------------------+
+         |
+         | 10. kcgi captura stdout del worker
+         | - Lee respuesta desde stdout del proceso worker
+         | - Valida formato de respuesta CGI
+         | - Extrae headers y body del response
+         | - Verifica que sea respuesta HTTP válida
+         v
++------------------------------------------------------------------+
+|          FORMATEO DE RESPUESTA PARA CLIENTE                      |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~210                                                       |
+| Func: format_response_for_client()                               |
++--------+--------------------------------------------------------+
+         |
+         | 11. Formatear respuesta CGI para cliente HTTP
+         | - Añadir encabezados HTTP estándar si faltan
+         | - Asegurar que la respuesta tiene formato HTTP correcto
+         | - Preparar buffer para enviar al cliente
+         v
++------------------------------------------------------------------+
+|              ENVÍO DE RESPUESTA AL CLIENTE                       |
+| File: riverd.c                                                   |
+| Line: ~800                                                       |
+| Func: send(client_socket, response, size, 0)                    |
++--------+--------------------------------------------------------+
+         |
+         | 12. Enviar respuesta HTTP completa al cliente
+         | - Usando socket cliente original
+         | - Cerrar conexión despues de enviar respuesta
+         v
++------------------------------------------------------------------+
+|               LIMPIEZA Y CIERRE DE SESIÓN                        |
+| File: cgi_kcgi_adapter.c                                         |
+| Line: ~240                                                       |
+| Func: cleanup_cgi_session_kcgi()                                 |
++------------------------------------------------------------------+
+         |
+         | 13. Limpieza de recurso kcgi
+         | - Limpiar estructuras ckreq
+         | - Cerrar conexión con worker
+         | - Esperar proceso hijo para evitar zombies
+         v
++------------------------------------------------------------------+
+|                    CONEXIÓN CERRADA                              |
+| El cliente recibe su respuesta y la conexión se cierra          |
+| El proceso worker CGI ha terminado su ejecución                  |
++------------------------------------------------------------------+

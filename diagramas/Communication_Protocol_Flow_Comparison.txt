@@ -1,0 +1,156 @@
+DIAGRAMA COMPLETO: FLUJO DE COMUNICACIÓN - SOCKETPAIR vs FASTCGI
+
++------------------------------------------------------------------+
+|                        MAIN()                                    |
+| File: riverd.c                                                   |
+| Line: ~960                                                       |
+| Func: main()                                                     |
++--------+--------------------------------------------------------+
+         |
+         | Inicialización del servidor
+         | - Parsea argumentos de línea de comandos
+         | - Lee archivo de configuración
+         | - Establece g_worker_path y g_communication_protocol
+         v
++------------------------------------------------------------------+
+|                    START_SERVER()                                |
+| File: riverd.c                                                   |
+| Line: ~210                                                       |
+| Func: start_server()                                             |
++--------+--------------------------------------------------------+
+         |
+         | Inicialización de socket de escucha
+         | - Abre puerto de escucha
+         | - Configura señales
+         v
++------------------------------------------------------------------+
+|                HANDLE_CONNECTIONS()                              |
+| File: riverd.c                                                   |
+| Line: ~250                                                       |
+| Func: handle_connections()                                       |
++--------+--------------------------------------------------------+
+         |
+         | Bucle principal de conexión
+         | - Acepta conexiones entrantes
+         | - Parsea solicitudes HTTP
+         | - Selecciona worker disponible
+         v
++------------------------------------------------------------------+
+|              DETERMINACIÓN DEL TIPO DE PROTOCOLO                 |
+| File: riverd.c                                                   |
+| Line: ~720                                                       |
+| [LEER: g_communication_protocol]                                 |
++--------+--------------------------------------------------------+
+         |                                    |
+         |                                    |_______________________
+         | COMMUNICATION_SOCKETPAIR                                   | COMMUNICATION_FASTCGI
+         |                                                            |
+         v                                                            v
++----------------------SOCKETPAIR---------------------+    +-------FASTCGI--------+
+|                                                       |    |                      |
+| +-----------------------+                               |    | +------------------+ |
+| |                     |                               |    | |                  | |
+| | INIT_WORKERS()      |  ------> Crea workers pers.   |    | | INIT_FASTCGI     | |
+| | File: riverd.c      |      con socketpair          |    | | WORKERS()        | |
+| | Line: ~125          |                               |    | | File: fastcgi_   | |
+| |                     |                               |    | | adapter.c        | |
+| +-----------------------+                               |    | | Line: ~50        | |
+|         |                                               |    | |                  | |
+|         v                                               |    | |                  | |
+| +-----------------------+                               |    | +------------------+ |
+| | CREATE_WORKERS()    |                               |    |         |            |
+| | File: worker_manager|  ------> Crea socketpair()    |    |         v            |
+| | .c                  |      y execv() para cada      |    | +------------------+ |
+| | Line: ~45           |      worker                   |    | | FASTCGI_ADAPTER  | |
+| +-----------------------+                               |    | | COMMUNICATION    | |
+|         |                                               |    | | File: fastcgi_   | |
+|         v                                               |    | | adapter.c        | |
+| +-----------------------+                               |    | | Line: ~100       | |
+| | SPAWN_WORKER_PROCESS|  ------> fork() + execv()     |    | |                  | |
+| | File: worker_manager|      convierte proceso en     |    | +------------------+ |
+| | .c                  |      worker con socket        |    |         |            |
+| | Line: ~270          |      como argumento           |    |         v            |
+| +-----------------------+                               |    | +------------------+ |
+|         |                                               |    | | SEND/RECEIVE     | |
+|         v                                               |    | | REQUEST/RESPONSE | |
+| +-----------------------+                               |    | | THROUGH KCGLIB   | |
+| | COMMUNICATE WITH      |                               |    | | FASTCGI LAYER    | |
+| | WORKER_DYNAMIC()    |  ------> send()/recv()        |    | |                  | |
+| | File: communication_|      a través de socketpair    |    | +------------------+ |
+| | _layer.c            |                               |    |         |            |
+| | Line: ~400          |                               |    |         v            |
+| +-----------------------+                               |    | +------------------+ |
+|         |                                               |    | | RESPONSE TO      | |
+|         | Solicitud HTTP                                |    | | CLIENT           | |
+|         | -----> (envía al worker a través de          |    | |                  | |
+|         |       socketpair)                            |    | +------------------+ |
+|         |                                               |    |         |            |
+|         v                                               |    |         v            |
+| +-----------------------+                               |    | +------------------+ |
+| | RECIBE RESPUESTA      |                               |    | | SEND RESPONSE    | |
+| | DEL WORKER            |  ------> recv() del worker   |    | | TO CLIENT        | |
+| | File: communication_|      a través de socketpair   |    | |                  | |
+| | _layer.c              |                               |    | +------------------+ |
+| | Line: ~175            |                               |    |         |            |
+| +-----------------------+                               |    |         v            |
+|         |                                               |    | +------------------+ |
+|         | Respuesta del worker                          |    | | FORMAT RESPONSE  | |
+|         | <----- (recibida a través de socketpair)      |    | | FOR CLIENT       | |
+|         |                                               |    | |                  | |
++-----------------------SOCKETPAIR------------------------+    +---------FASTCGI--------+
+         |                                                           |
+         |                                    -----------------------+
+         v                                    v
++-----------------------+                    +-----------------------+
+| FORMAT_RESPONSE_FOR_  |                    | FORMAT_RESPONSE_FOR_  |
+| CLIENT()              |                    | CLIENT()              |
+| File: protocol_router |                    | File: protocol_router |
+| .c                    |                    | .c                    |
+| Line: ~300            |                    | Line: ~300            |
++-----------------------+                    +-----------------------+
+         |                                    |
+         v                                    v
++-----------------------+                    +-----------------------+
+| SEND_RESPONSE_TO_CLIEN|                    | SEND_RESPONSE_TO_CLIEN|  
+| T()                   |                    | T()                   |
+| File: riverd.c        |                    | File: riverd.c        |
+| Line: ~780            |                    | Line: ~780            |
++-----------------------+                    +-----------------------+
+         |                                    |
+         v                                    v
++-----------------------+                    +-----------------------+
+| CLOSE_CONNECTION()    |                    | CLOSE_CONNECTION()    |
+| File: riverd.c        |                    | File: riverd.c        |
+| Line: ~800            |                    | Line: ~800            |
++-----------------------+                    +-----------------------+
+         |                                    |
+         v                                    v
++-----------------------+                    +-----------------------+
+| Worker persistente    |                    | Worker FastCGI        |
+| maneja múltiples      |                    | persistente maneja    |
+| solicitudes a través  |                    | múltiples solicitudes |
+| de socketpair         |                    | a través de conexión  |
+|                       |                    | FastCGI persistente   |
++-----------------------+                    +-----------------------+
+
+COMPARACIÓN DE PROTOCOLOS:
+
+SOCKETPAIR:
+├── Workers persistentes creados al inicio
+├── Comunicación mediante socketpair (fork + execv)
+├── Cada worker tiene un socket dedicado
+├── Comunicación directa send()/recv()
+└── Workers reutilizan socket pero son procesos separados
+
+FASTCGI (con kcgi):
+├── Workers persistentes creados al inicio
+├── Comunicación mediante protocolo FastCGI
+├── Conexiones persistentes con multiplexado
+├── Comunicación a través de capa FastCGI (kcgi)
+├── Múltiples solicitudes por conexión
+└── Mayor eficiencia en manejo de solicitudes concurrentes
+
+CONFIGURACIÓN:
+- COMMUNICATION_TYPE=SOCKETPAIR → Usar rama izquierda (socketpair)
+- COMMUNICATION_TYPE=FASTCGI → Usar rama derecha (fastcgi con kcgi)
+- COMMUNICATION_TYPE=CGI → Workers efímeros (no mostrado aquí por brevedad)

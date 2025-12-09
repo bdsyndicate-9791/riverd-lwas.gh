@@ -1,4 +1,17 @@
-DIAGRAMA DE FLUJO: CREACIÓN Y EJECUCIÓN DE WORKER (Spawn Worker Process)
+DIAGRAMA DE FLUJO: CREACIÓN Y EJECUCIÓN DE WORKERS PERSISTENTES
+
+DESCRIPCIÓN GENERAL:
+Este diagrama detalla cómo se crean y ejecutan workers persistentes en el sistema RiverD LWAS.
+Muestra todo el proceso desde el inicio del servidor hasta que se crea un proceso worker mediante fork/execv,
+incluyendo la configuración de variables de entorno y sockets de comunicación para los workers persistentes.
+Este es el mecanismo por defecto para el protocolo SOCKETPAIR.
+
+FLUJO PRINCIPAL:
+1. Inicialización del servidor
+2. Determinación del número de workers
+3. Creación de socketpair para comunicación
+4. Ejecución de proceso worker mediante fork/execv
+5. Establecimiento de variables de entorno CGI para el worker
 
 +------------------------------------------------------------------+
 |                        MAIN()                                    |

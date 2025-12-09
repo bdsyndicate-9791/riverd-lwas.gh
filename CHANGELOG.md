@@ -20,13 +20,27 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Mejoras en la gestión de memoria y recursos
 
 ### Documentation
-- Archivo `diagramas/Comunicacion_Workers.txt` (renombrado de `Diagrama.txt`) que contiene diagrama de flujo ASCII detallando el camino de comunicación con workers
+- Archivo `diagramas/Comunicacion_Workers_Flujo.txt` (renombrado de `Diarama.txt`) que contiene diagrama de flujo ASCII detallando el camino de comunicación con workers usando SOCKETPAIR
   - Incluye referencias específicas a archivos y líneas de código
   - Muestra el flujo desde recepción de solicitud hasta ejecución de `send_request_to_worker()` y `receive_response_from_worker_dynamic()`
-- Archivo `diagramas/Spawn_Worker_Process.txt` (renombrado de `Diarama_SWP.txt`) que detalla el proceso de creación y ejecución de workers
+  - Representa la arquitectura actual del sistema
+- Archivo `diagramas/Spawn_Worker_Proceso.txt` (renombrado de `Diarama_SWP.txt`) que detalla el proceso de creación y ejecución de workers persistentes
   - Muestra el flujo completo desde `main()` hasta `execv()` donde se ejecuta el archivo del worker
   - Incluye detalles de archivos, funciones y números de línea específicos
   - Documenta cómo se pasan el archivo del worker y el socket como argumentos al proceso
+- Archivo `diagramas/Communication_Protocol_Flow_Comparison.txt` que muestra el flujo completo de comunicación comparando SOCKETPAIR y FASTCGI
+  - Diagrama que detalla la bifurcación entre protocolos de comunicación
+  - Muestra las diferencias arquitectónicas entre SOCKETPAIR y FASTCGI
+  - Propuesta en estudio para implementación de protocolo dual configurable
+- Archivo `diagramas/KCGLIB_Integration_Flow.txt` que detalla la integración del protocolo CGI con kcgi
+  - Muestra cómo se podría implementar CGI como alternativa configurable
+  - Representa una propuesta en estudio para soporte de protocolo CGI
+- Archivo `diagramas/KCGLIB_Source_Code_Integration_Flow.txt` que detalla la integración del código fuente de kcgi
+  - Presenta cómo integrar directamente el código de kcgi en RiverD
+  - Propuesta en estudio para implementación más profunda de protocolos CGI/FastCGI
+- Archivo `diagramas/FASTCGI_KCGLIB_Implementation_Flow.txt` que detalla la implementación específica de FastCGI con kcgi
+  - Muestra la arquitectura para implementar FastCGI usando la funcionalidad de kcgi
+  - Representa una propuesta en estudio para workers persistentes con FastCGI
 
 ### Fixed
 - Eliminación de duplicación de código en la gestión de workers

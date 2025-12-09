@@ -1,4 +1,17 @@
-DIAGRAMA DE FLUJO PARA COMUNICACION CON WORKERS
+DIAGRAMA DE FLUJO: COMUNICACION CON WORKERS MEDIANTE SOCKETPAIR
+
+DESCRIPCIÓN GENERAL:
+Este diagrama ilustra cómo se comunica RiverD con workers persistentes usando el protocolo SOCKETPAIR tradicional.
+Muestra el flujo completo desde la recepción de una solicitud HTTP hasta el envío de la respuesta al cliente,
+pasando por la selección de un worker del pool y la comunicación bidireccional mediante socketpair.
+Este es el protocolo actual de trabajo por defecto en el sistema RiverD LWAS.
+
+FLUJO PRINCIPAL:
+1. Recepción de solicitud HTTP del cliente
+2. Adaptación de solicitud para worker
+3. Selección de worker disponible del pool de workers persistentes
+4. Comunicación bidireccional usando socketpair (send/receive)
+5. Formateo de respuesta HTTP para cliente
 
 +------------------------------------------------------------------+
 |                        MAIN()                                    |
