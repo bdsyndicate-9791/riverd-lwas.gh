@@ -2,7 +2,7 @@
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
 
-[Versión 1.0.3] - 2025-12-08
+## [Versión 1.0.3] - 2025-12-08
 
 ### Added
 - Nuevo módulo `worker_manager` para la gestión de workers persistentes
@@ -19,6 +19,11 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Actualización del Makefile para incluir nuevos módulos
 - Mejoras en la gestión de memoria y recursos
 
+### Documentation
+- Archivo `Diagrama.txt` que contiene diagrama de flujo ASCII detallando el camino de comunicación con workers
+  - Incluye referencias específicas a archivos y líneas de código
+  - Muestra el flujo desde recepción de solicitud hasta ejecución de `send_request_to_worker()` y `receive_response_from_worker_dynamic()`
+
 ### Fixed
 - Eliminación de duplicación de código en la gestión de workers
 - Resolución de problemas de dependencias circulares
@@ -28,7 +33,7 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Funciones duplicadas de gestión de workers en `riverd.c`
 - Dependencia redundante de tipos antiguos en módulos de selección
 
-[Versión 1.0.2] - 2025-12-07
+## [Versión 1.0.2] - 2025-12-07
 
 Feature: Introducción del dummy_interpreter
 
