@@ -1,0 +1,61 @@
+Implementación del Plugin de Gestión de Subida de Archivos Multipart para RiverD
+=================================================================================
+
+1. ARCHIVO DE ARQUITECTURA
+-------------------------
+- Archivo: documents/multipart_plugin_architecture.txt
+- Contiene la arquitectura detallada del sistema
+
+2. ARCHIVOS IMPLEMENTADOS
+-----------------------
+- multipart_plugin.h: Definición de la interfaz del plugin
+- multipart_plugin.c: Implementación completa del plugin
+- Actualización de riverd.c: Integración con el ciclo principal
+- Actualización de Makefile: Inclusión del nuevo módulo
+- server_config.ini: Archivo de ejemplo con sección [uploads]
+
+3. FUNCIONALIDADES IMPLEMENTADAS
+------------------------------
+- ✓ Gestión exclusiva de subida de archivos y datos multipart
+- ✓ Activado por defecto
+- ✓ Almacenamiento de archivos como temporales con TTL definido
+- ✓ Scheduler para eliminación automática de archivos temporales
+- ✓ Ejecución antes del ciclo de vida de los workers (integramos en el flujo principal)
+- ✓ Valores por defecto para todos los parámetros
+- ✓ Sobrescritura de parámetros desde archivo .ini
+- ✓ Separación de responsabilidades
+- ✓ Registro de logs en cada etapa para niveles debug e info
+- ✓ Información de archivos subidos entregada al worker mediante headers HTTP
+- ✓ Eliminación de archivos temporales al finalizar la solicitud
+
+4. PARÁMETROS CONFIGURABLES
+--------------------------
+[uploads]
+enabled=1                           # Habilitar/deshabilitar subida
+temp_dir=/tmp/riverd_uploads        # Directorio para archivos temporales
+max_file_size=10485760             # Tamaño máximo de archivo (10MB)
+max_request_size=52428800          # Tamaño máximo de solicitud (50MB)
+ttl_seconds=3600                   # TTL de archivos temporales (1 hora)
+cleanup_interval=300               # Intervalo de limpieza (5 minutos)
+
+5. FLUJO DE EJECUCIÓN
+--------------------
+- El plugin se registra al inicio del servidor
+- Al recibir una solicitud multipart, extrae y almacena los archivos temporalmente
+- Mantiene un registro de los archivos temporales con TTL
+- El scheduler elimina archivos expirados periódicamente
+- Antes de enviar la solicitud al worker, el plugin procesa la solicitud multipart y agrega headers X-File-Upload-* con la información de los archivos subidos
+- El worker recibe la solicitud original con headers adicionales que contienen información de los archivos temporales
+- Al finalizar la solicitud, los archivos temporales se marcan para limpieza
+
+6. SEGURIDAD IMPLEMENTADA
+-----------------------
+- Validación de rutas para prevenir directory traversal
+- Límites configurables de tamaño de archivo y solicitud
+- Nombres de archivos temporales seguros y únicos
+- Control de concurrencia con mutexes
+
+7. EJEMPLO DE USO DE HEADERS
+---------------------------
+El plugin puede añadir headers como:
+X-File-Upload-1: {"filename":"doc.pdf","path":"/tmp/file_12345.pdf","size":12345,"ttl":1234567890}

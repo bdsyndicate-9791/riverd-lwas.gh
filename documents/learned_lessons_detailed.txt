@@ -1,0 +1,93 @@
+LECCIONES APRENDIDAS DE LA IMPLEMENTACIÓN DE PLUGIN MULTIPART Y WORKER PHP EN RIVERD
+===================================================================================
+
+1. ANÁLISIS INICIAL INCOMPLETO
+------------------------------
+- Error de comprensión inicial de la arquitectura de comunicación con workers
+- Asumí un patrón de lectura desde stdin/stdout común en otros servidores web
+- No analicé detalladamente los workers existentes antes de implementar
+- Interpretación incompleta del flujo real de datos en RiverD
+
+2. ARQUITECTURA DE COMUNICACIÓN INCORRECTA
+-----------------------------------------
+- Implementación inicial del worker PHP usando stdin/stdout
+- No seguí el patrón real de RiverD: workers reciben file descriptor como argumento
+- La comunicación debe ser directa socket a socket usando php://fd/$socket_fd
+- No comprendí inicialmente que la solicitud se modifica antes de llegar al worker
+
+3. FLUJO DE DATOS INCORRECTO
+----------------------------
+- En la primera implementación, pensé que la información de archivos se pasaba en la respuesta (para el cliente)
+- La arquitectura real requiere que la información de archivos se añada a la solicitud ANTES de enviarla al worker
+- Headers X-File-Upload-* deben estar presentes en la solicitud que recibe el worker
+- El worker debe recibir la información de archivos temporales en los headers
+
+4. PATRÓN DE TRABAJO ITERATIVO
+------------------------------
+- El proceso mostró la importancia de validar arquitectura antes de implementar
+- Leer código no garantiza la comprensión completa de la arquitectura en uso
+- La complejidad de sistemas modulares requiere comprensión integral de integraciones
+- Validación práctica necesaria para confirmar la correcta implementación
+
+5. CORRECCIONES APLICADAS
+-------------------------
+5.1 Plugin Multipart:
+- Cambio de lógica para modificar la solicitud (no la respuesta) con headers X-File-Upload-*
+- Procesamiento completo de solicitud multipart y extracción de archivos
+- Creación adecuada de nueva solicitud con headers adicionales para el worker
+
+5.2 Worker PHP:
+- Cambio de stdin/stdout a comunicación directa con socket usando php://fd/$socket_fd
+- Recepción de file descriptor como argumento ($argv[1])
+- Lectura y escritura directa al socket del servidor
+
+5.3 Integración en riverd.c:
+- Eliminación de línea incorrecta que reemplazaba solicitud procesada con la original
+- Confirmación de que solicitud con headers modificados llega al worker
+
+6. ARQUITECTURA DE RIVERD PARA COMUNICACIÓN CON WORKERS
+------------------------------------------------------ 
+- Workers reciben file descriptor como argumento del proceso maestro
+- Comunicación directa socket Unix entre master y workers
+- Solicitud se procesa y modifica antes de llegar al worker
+- Headers se pueden añadir a solicitud para que worker los reciba
+- Flujo: Cliente → Master → Plugin → Solicitud_modificada → Worker → Respuesta → Cliente
+
+7. CONSIDERACIONES DE DISEÑO
+---------------------------
+- Importancia de revisar workers existentes para entender patrones reales
+- Necesidad de comprender completamente el flujo de datos antes de implementar
+- Validación temprana de integración para evitar errores estructurales
+- Diferenciación clara entre comunicación con clientes vs comunicación con workers
+
+8. LECCIONES DE DESARROLLO
+-------------------------
+8.1 Análisis previo:
+- Revisar ejemplos existentes antes de implementar
+- Comprender arquitectura completa antes de empezar
+- Identificar claramente interfaces y patrones de comunicación
+
+8.2 Implementación:
+- Seguir patrones establecidos en el sistema
+- Probar integraciones tempranas
+- Validar que cada componente recibe lo que espera
+
+8.3 Validación:
+- Confirmar que la información fluye correctamente entre componentes
+- Verificar que los workers reciben la información necesaria
+- Asegurar que la arquitectura general se respeta
+
+9. MEJORES PRÁCTICAS ESTABLECIDAS
+--------------------------------
+- Revisar implementaciones existentes antes de crear nuevas
+- Validar arquitectura de comunicación antes de implementar lógica de negocio
+- Probar integración entre componentes desde las primeras fases
+- Asegurar que los patrones de datos se mantienen consistentes en toda la arquitectura
+
+10. APLICACIÓN A FUTUROS PROYECTOS
+---------------------------------
+- Validar siempre la arquitectura de comunicación antes de implementar
+- Revisar ejemplos concretos de componentes existentes
+- Probar interacciones entre componentes tempranamente
+- Asegurar que flujos de datos siguen patrones establecidos del sistema
+- Verificar que información crítica llega a los componentes que la necesitan

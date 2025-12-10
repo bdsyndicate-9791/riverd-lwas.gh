@@ -66,6 +66,10 @@ int read_config_file(const char* filename) {
                 in_logging_section = 0;
                 in_limits_section = 0;
                 continue;
+            } else if (strstr(line, "uploads") != NULL || strstr(line, "multipart") != NULL) {
+                // Tratar esta sección como uploads/multipart para la configuración del plugin
+                // Por ahora, no cambiar ningún flag ya que la configuración se manejará en el plugin
+                continue;
             } else {  // Sección general u otra sección que pueda contener configuración de workers
                 in_general_section = 1;
                 in_server_section = 0;
@@ -218,6 +222,13 @@ int read_config_file(const char* filename) {
                 } else if (in_http_section && strcmp(key, "max_requests_per_connection") == 0) {
                     int max_requests = atoi(value);
                     g_max_requests_per_connection = (max_requests > 0) ? max_requests : 1;  // Valor mínimo 1
+                }
+
+                // Para la sección de uploads/multipart - manejar en el plugin
+                // Solo procesamos la configuración si estamos en la sección uploads
+                else if (strstr(line, "[uploads]") || strstr(line, "[UPLOADS]") || strstr(line, "[multipart]") || strstr(line, "[MULTIPART]")) {
+                    // La configuración específica se manejará en el plugin
+                    continue;
                 }
             }
         }
