@@ -1,0 +1,141 @@
+RiverD LWAS - Developer Documentation
+=====================================
+
+1. OVERVIEW
+-----------
+RiverD LWAS (Linux Web Application Server) is a multi-language application server that manages persistent and ephemeral workers to efficiently handle HTTP requests. The server architecture consists of a master process that manages a pool of worker processes, communicating with them via Unix domain sockets.
+
+2. ARCHITECTURE COMPONENTS
+--------------------------
+
+2.1 Master Server (riverd.c:main)
+The main entry point that:
+- Initializes global variables and configuration
+- Reads configuration from file and command line arguments
+- Sets up signal handlers for graceful shutdown
+- Creates the server socket and begins accepting connections
+- Manages the worker pool lifecycle
+
+2.2 Worker Management System (worker_manager.c/.h)
+Manages the lifecycle of worker processes:
+- init_worker_pool(): Initializes the worker pool structure
+- create_worker(): Creates a new worker process using fork() and socketpair()
+- destroy_worker(): Terminates a worker process and cleans up resources
+- recreate_worker(): Recreates a worker process if it dies unexpectedly
+- monitor_worker_pool(): Checks worker status and recreates dead workers
+
+2.3 Communication Layer (communication_layer.c/.h)
+Handles communication between master and workers:
+- Uses Unix domain sockets for inter-process communication
+- Provides dynamic buffer allocation for responses
+- Supports chunked transfer encoding
+- Handles Content-Length headers for complete message reception
+- Implements error handling for failed communications
+
+2.4 Resource Control (resource_control.c/.h)
+Implements connection limits and resource management:
+- Tracks concurrent connections globally
+- Limits connections per IP address
+- Sets timeouts for client connections
+- Prevents resource exhaustion
+
+2.5 Request/Response Processing
+- Receives HTTP requests from clients
+- Validates requests before processing
+- Selects workers using round-robin algorithm
+- Adapts requests for worker consumption
+- Collects and adapts responses for clients
+
+3. WORKER LIFECYCLE
+-------------------
+
+3.1 Initialization
+- Master server starts and reads configuration
+- Worker pool is initialized with specified number of workers
+- For each worker: socketpair() creates bidirectional communication socket
+- fork() creates new worker process
+- execv() runs the configured binary (e.g., PHP) with worker script and socket file descriptor
+
+3.2 Operation
+- Master accepts client connections
+- Requests are forwarded to available workers
+- Responses are collected from workers and sent to clients
+- Worker status is continuously monitored
+
+3.3 Failure Handling
+- If a worker dies, it's detected during status check
+- Dead worker is replaced with a new process
+- Client receives 503 error if communication fails
+- Worker zombie processes are cleaned up using waitpid()
+
+4. CONFIGURATION
+----------------
+
+4.1 Configuration File (server_config.ini)
+The server reads configuration from an INI file with sections:
+- [server]: port setting
+- [workers]: num_workers, binary_path, worker_path, binary_flags
+- [logging]: enabled, log_file, level
+- [limits]: max_connections, client_timeout, connections_per_ip
+- [http]: supported_versions, keep_alive, max_requests_per_connection
+
+4.2 Command Line Arguments
+- ./riverd [-c config_file] [port] [worker_path] [num_workers]
+- -c: Specify alternate configuration file
+- port: Override port from config file
+- worker_path: Override worker script path
+- num_workers: Override worker count ('auto' for system cores)
+
+5. SIGNAL HANDLING
+------------------
+
+- SIGINT (Ctrl+C) and SIGTERM trigger graceful shutdown
+- SIGPIPE is ignored to prevent crashes when workers close connections unexpectedly
+
+6. THREADING MODEL
+------------------
+
+RiverD LWAS uses a single-threaded model:
+- Main thread handles client connections in event loop
+- Worker processes run in separate processes (not threads)
+- Each worker communicates via dedicated Unix socket
+
+7. SECURITY CONSIDERATIONS
+--------------------------
+
+- Path validation using is_safe_path() to prevent directory traversal
+- Input validation on all client requests
+- Resource limits to prevent DoS attacks
+- Safe string handling with bounds checking
+
+8. DEVELOPMENT BEST PRACTICES
+-----------------------------
+
+8.1 Error Handling
+- Always check return values from system calls
+- Use g_logging_enabled to determine if logging should occur
+- Implement graceful degradation when resources are unavailable
+
+8.2 Memory Management
+- Always free allocated memory in all code paths
+- Use dynamic buffers that can resize as needed
+- Implement proper cleanup in error conditions
+
+8.3 Worker Communication
+- Use the communication layer functions for all worker interactions
+- Handle communication errors by recreating failed workers
+- Implement proper protocol handling for request/response adaptation
+
+9. COMPILING AND BUILDING
+-------------------------
+
+- Use the provided Makefile for building
+- Dependencies: standard C library, POSIX functions
+- The build.sh script may be used for custom builds
+
+10. DEBUGGING
+-------------
+
+- Enable debug logging to see detailed request/response information
+- Monitor worker status through logging
+- Use strace/ltrace to debug inter-process communication issues

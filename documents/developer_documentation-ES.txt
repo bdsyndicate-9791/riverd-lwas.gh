@@ -1,0 +1,141 @@
+RiverD LWAS - Documentación para Desarrolladores
+===============================================
+
+1. VISTAZO GENERAL
+------------------
+RiverD LWAS (Linux Web Application Server) es un servidor de aplicaciones multi-lenguaje que gestiona workers persistentes y efímeros para manejar eficientemente solicitudes HTTP. La arquitectura del servidor consiste en un proceso maestro que gestiona un grupo de procesos workers, comunicándose con ellos a través de sockets de dominio Unix.
+
+2. COMPONENTES DE ARQUITECTURA
+------------------------------
+
+2.1 Servidor Maestro (riverd.c:main)
+El punto de entrada principal que:
+- Inicializa variables globales y configuración
+- Lee la configuración desde archivo y argumentos de línea de comandos
+- Configura manejadores de señales para apagado ordenado
+- Crea el socket del servidor y comienza a aceptar conexiones
+- Gestiona el ciclo de vida del grupo de workers
+
+2.2 Sistema de Gestión de Workers (worker_manager.c/.h)
+Gestiona el ciclo de vida de los procesos workers:
+- init_worker_pool(): Inicializa la estructura del grupo de workers
+- create_worker(): Crea un nuevo proceso worker usando fork() y socketpair()
+- destroy_worker(): Termina un proceso worker y limpia recursos
+- recreate_worker(): Recrea un proceso worker si muere inesperadamente
+- monitor_worker_pool(): Verifica el estado de los workers y recrea los muertos
+
+2.3 Capa de Comunicación (communication_layer.c/.h)
+Maneja la comunicación entre el maestro y los workers:
+- Usa sockets de dominio Unix para comunicación entre procesos
+- Proporciona asignación dinámica de buffer para respuestas
+- Soporta codificación de transferencia fragmentada
+- Maneja cabeceras Content-Length para recepción completa de mensajes
+- Implementa manejo de errores para comunicaciones fallidas
+
+2.4 Control de Recursos (resource_control.c/.h)
+Implementa límites de conexión y gestión de recursos:
+- Rastrea conexiones concurrentes globalmente
+- Limita conexiones por dirección IP
+- Establece timeouts para conexiones de clientes
+- Previene agotamiento de recursos
+
+2.5 Procesamiento de Solicitud/Respuesta
+- Recibe solicitudes HTTP de clientes
+- Valida solicitudes antes de procesarlas
+- Selecciona workers usando algoritmo round-robin
+- Adapta solicitudes para consumo por workers
+- Recoge y adapta respuestas para clientes
+
+3. CICLO DE VIDA DE WORKERS
+---------------------------
+
+3.1 Inicialización
+- El servidor maestro inicia y lee la configuración
+- El grupo de workers se inicializa con el número especificado de workers
+- Para cada worker: socketpair() crea socket de comunicación bidireccional
+- fork() crea nuevo proceso worker
+- execv() ejecuta el binario configurado (por ejemplo, PHP) con script del worker y descriptor de archivo socket
+
+3.2 Operación
+- El maestro acepta conexiones de clientes
+- Las solicitudes se envían a workers disponibles
+- Las respuestas se recogen de los workers y se envían a los clientes
+- El estado de los workers se monitorea continuamente
+
+3.3 Manejo de Fallos
+- Si un worker muere, se detecta durante la verificación de estado
+- El worker muerto se reemplaza con un nuevo proceso
+- El cliente recibe error 503 si la comunicación falla
+- Los procesos zombies de workers se limpian usando waitpid()
+
+4. CONFIGURACIÓN
+----------------
+
+4.1 Archivo de Configuración (server_config.ini)
+El servidor lee la configuración desde un archivo INI con secciones:
+- [server]: configuración de puerto
+- [workers]: num_workers, binary_path, worker_path, binary_flags
+- [logging]: enabled, log_file, level
+- [limits]: max_connections, client_timeout, connections_per_ip
+- [http]: supported_versions, keep_alive, max_requests_per_connection
+
+4.2 Argumentos de Línea de Comandos
+- ./riverd [-c config_file] [port] [worker_path] [num_workers]
+- -c: Especificar archivo de configuración alternativo
+- port: Sobrescribir puerto del archivo de configuración
+- worker_path: Sobrescribir ruta del script del worker
+- num_workers: Sobrescribir conteo de workers ('auto' para núcleos del sistema)
+
+5. MANEJO DE SEÑALES
+--------------------
+
+- SIGINT (Ctrl+C) y SIGTERM activan apagado ordenado
+- SIGPIPE se ignora para prevenir fallos cuando los workers cierran conexiones inesperadamente
+
+6. MODELO DE THREADING
+----------------------
+
+RiverD LWAS usa un modelo de un solo thread:
+- El thread principal maneja conexiones de clientes en bucle de eventos
+- Los procesos workers corren en procesos separados (no threads)
+- Cada worker se comunica mediante socket Unix dedicado
+
+7. CONSIDERACIONES DE SEGURIDAD
+-------------------------------
+
+- Validación de rutas usando is_safe_path() para prevenir traversía de directorio
+- Validación de entradas en todas las solicitudes de clientes
+- Límites de recursos para prevenir ataques DoS
+- Manejo seguro de cadenas con verificación de límites
+
+8. PRÁCTICAS RECOMENDADAS DE DESARROLLO
+---------------------------------------
+
+8.1 Manejo de Errores
+- Verificar siempre valores de retorno de llamadas al sistema
+- Usar g_logging_enabled para determinar si debe ocurrir registro
+- Implementar degradación ordenada cuando recursos no están disponibles
+
+8.2 Gestión de Memoria
+- Liberar siempre memoria asignada en todos los caminos de código
+- Usar buffers dinámicos que puedan redimensionarse según se necesite
+- Implementar limpieza adecuada en condiciones de error
+
+8.3 Comunicación con Workers
+- Usar las funciones de capa de comunicación para todas las interacciones con workers
+- Manejar errores de comunicación recreando workers fallados
+- Implementar manejo adecuado de protocolos para adaptación de solicitud/respuesta
+
+9. COMPILACIÓN Y CONSTRUCCIÓN
+-----------------------------
+
+- Usar el Makefile proporcionado para compilar
+- Dependencias: biblioteca estándar de C, funciones POSIX
+- El script build.sh puede usarse para construcciones personalizadas
+
+10. DEPURACIÓN
+--------------
+
+- Habilitar registro de depuración para ver información detallada de solicitud/respuesta
+- Monitorear estado de workers a través del registro
+- Usar strace/ltrace para depurar problemas de comunicación entre procesos

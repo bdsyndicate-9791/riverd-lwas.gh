@@ -1,0 +1,150 @@
+RiverD LWAS Architecture - ASCII Diagram
+=========================================
+
++-------------------------------------------+
+|                                           |
+|              MASTER SERVER                |
+|            (riverd.c: main)               |
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | 1. Initialize globals (utils.c:32-42)
+                  |    - g_server, g_running, g_worker_path, etc.
+                  |
+                  | 2. Process command line args for config file (riverd.c:720)
+                  | 3. Read config file (config.c:9-409)
+                  |    - port, num_workers, binary_path, worker_path
+                  |
+                  | 4. Initialize systems:
+                  |    - Logging (logging.c:init_logging)
+                  |    - Resource Control (resource_control.c:init_resource_control)
+                  |    - Protocol System (protocol_router.c:initialize_protocol_system)
+                  |    - Plugin System (plugin_manager.c:init_plugin_system)
+                  |
+                  | 5. Initialize server (riverd.c:125-139)
+                  |    - init_server(&g_server, g_configured_port)
+                  |
+                  | 6. Start server (riverd.c:163-209)
+                  |    - create_socket (riverd.c:43-69)
+                  |    - setup_signal_handlers (utils.c:17-31)
+                  |    - handle_connections (riverd.c:244-496)
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|         CONNECTION HANDLER                |
+|        (riverd.c:handle_connections)      |
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | 7. Initialize communication layer (communication_layer.c:57)
+                  |
+                  | 8. Initialize workers pool only if not already done:
+                  |    - init_workers (riverd.c:141-161)
+                  |      * init_worker_pool (worker_manager.c:10-39)
+                  |      * create_worker (worker_manager.c:41-82) x N workers
+                  |        - socketpair(AF_UNIX, SOCK_STREAM, 0, worker_socket)
+                  |        - fork() -> spawn_worker_process (worker_manager.c:241-271)
+                  |        - execv(g_binary_path, args) with socket_fd as arg
+                  |
+                  | 9. Initialize worker selector (worker_selector.c:13-24)
+                  |    - init_worker_selector (round-robin)
+                  |
+                  |
+                  | 10. MAIN LOOP: while (g_running) (riverd.c:257-495)
+                  |     |
+                  |     | A. Monitor workers (riverd.c:260-261)
+                  |     |    - check_and_recreate_dead_workers (riverd.c:228-235)
+                  |     |      * monitor_worker_pool (worker_manager.c:170-218)
+                  |     |        - waitpid(-1, &status, WNOHANG) to clean zombies
+                  |     |        - check_worker_status (worker_manager.c:148-168)
+                  |     |          * kill(worker->process_id, 0) to check if alive
+                  |     |
+                  |     | B. Accept client connection (riverd.c:266-284)
+                  |     |    - accept() with 1-second timeout
+                  |     |
+                  |     | C. Register connection with resource control (riverd.c:289-296)
+                  |     |    - register_connection (resource_control.c:76-130)
+                  |     |      * Check g_max_connections limit
+                  |     |      * Check g_connections_per_ip limit
+                  |     |
+                  |     | D. Set socket timeout (riverd.c:301-304)
+                  |     |
+                  |     | E. Receive HTTP request (riverd.c:306-381)
+                  |     |    - recv() in chunks until headers complete (\r\n\r\n)
+                  |     |    - Validate HTTP request format
+                  |     |    - Check Content-Length against g_max_request_size
+                  |     |
+                  |     | F. Validate request (riverd.c:383-405)
+                  |     |    - is_valid_http_request()
+                  |     |
+                  |     | G. Parse request line (riverd.c:407-432)
+                  |     |    - Extract method, URI, version
+                  |     |
+                  |     | H. Select worker (riverd.c:468-475)
+                  |     |    - select_next_worker_info (worker_selector.c:27-48)
+                  |     |      * Round-robin algorithm through active workers
+                  |     |
+                  |     | I. Adapt request for worker (riverd.c:477-485)
+                  |     |
+                  |     | J. Communicate with worker (riverd.c:487-531)
+                  |     |    - communicate_with_worker_dynamic (communication_layer.c:195-217)
+                  |     |      * send_request_to_worker (communication_layer.c:71-105)
+                  |     |        - send() via Unix socket
+                  |     |      * receive_response_from_worker_dynamic (communication_layer.c:219-352)
+                  |     |        - recv() in chunks to dynamic buffer
+                  |     |        - Handle chunked responses, Content-Length
+                  |     |
+                  |     | K. Handle communication errors (riverd.c:514-527)
+                  |     |    - Mark worker as inactive
+                  |     |    - Wait for zombie process
+                  |     |    - Recreate worker: check_and_recreate_dead_workers
+                  |     |    - Send 503 error to client
+                  |     |
+                  |     | L. Adapt response for client (riverd.c:529-554)
+                  |     |    - adapt_response_for_client()
+                  |     |
+                  |     | M. Send response to client (riverd.c:556-562)
+                  |     |    - send_response_to_client_by_protocol()
+                  |     |
+                  |     | N. Cleanup resources (riverd.c:564-584)
+                  |     |    - free buffers and dynamic response
+                  |     |
+                  |     | O. Close client socket and unregister connection (riverd.c:586-588)
+                  |     |    - close(client_socket)
+                  |     |    - unregister_connection (resource_control.c:132-157)
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|              WORKER PROCESSES             |
+|         (spawned via spawn_worker_process)|
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | PID child process (worker_manager.c:241-271)
+                  | - Receives server socket file descriptor as command line arg
+                  | - Executes g_binary_path (usually PHP) with:
+                  |   * g_worker_path (e.g., "simple_php_worker.php")
+                  |   * socket_fd for communication with master
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|        COMMUNICATION SYSTEM               |
+|    (communication_layer.c & .h)           |
+|                                           |
++-------------------------------------------+
+|                                           |
+|  Request:                                 |
+|  master server -> worker process          |
+|  - send() function through Unix socket    |
+|                                           |
+|  Response:                                |
+|  worker process -> master server          |
+|  - recv() function through Unix socket    |
+|  - Dynamic buffer allocation for response |
+|  - Support for chunked encoding           |
+|  - Support for Content-Length             |
+|                                           |
++-------------------------------------------+

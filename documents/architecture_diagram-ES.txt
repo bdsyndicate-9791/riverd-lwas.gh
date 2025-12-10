@@ -1,0 +1,150 @@
+Diagrama de Arquitectura de RiverD LWAS - ASCII
+================================================
+
++-------------------------------------------+
+|                                           |
+|              SERVIDOR MAESTRO              |
+|            (riverd.c: main)               |
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | 1. Inicializar globales (utils.c:32-42)
+                  |    - g_server, g_running, g_worker_path, etc.
+                  |
+                  | 2. Procesar argumentos de línea de comandos para archivo de configuración (riverd.c:720)
+                  | 3. Leer archivo de configuración (config.c:9-409)
+                  |    - puerto, num_workers, binary_path, worker_path
+                  |
+                  | 4. Inicializar sistemas:
+                  |    - Registro (logging.c:init_logging)
+                  |    - Control de Recursos (resource_control.c:init_resource_control)
+                  |    - Sistema de Protocolo (protocol_router.c:initialize_protocol_system)
+                  |    - Sistema de Plugins (plugin_manager.c:init_plugin_system)
+                  |
+                  | 5. Inicializar servidor (riverd.c:125-139)
+                  |    - init_server(&g_server, g_configured_port)
+                  |
+                  | 6. Iniciar servidor (riverd.c:163-209)
+                  |    - create_socket (riverd.c:43-69)
+                  |    - setup_signal_handlers (utils.c:17-31)
+                  |    - handle_connections (riverd.c:244-496)
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|         MANEJADOR DE CONEXIONES           |
+|        (riverd.c:handle_connections)      |
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | 7. Inicializar capa de comunicación (communication_layer.c:57)
+                  |
+                  | 8. Inicializar grupo de workers solo si aún no está hecho:
+                  |    - init_workers (riverd.c:141-161)
+                  |      * init_worker_pool (worker_manager.c:10-39)
+                  |      * create_worker (worker_manager.c:41-82) x N workers
+                  |        - socketpair(AF_UNIX, SOCK_STREAM, 0, worker_socket)
+                  |        - fork() -> spawn_worker_process (worker_manager.c:241-271)
+                  |        - execv(g_binary_path, args) con socket_fd como argumento
+                  |
+                  | 9. Inicializar selector de workers (worker_selector.c:13-24)
+                  |    - init_worker_selector (round-robin)
+                  |
+                  |
+                  | 10. BUCLE PRINCIPAL: while (g_running) (riverd.c:257-495)
+                  |     |
+                  |     | A. Monitorear workers (riverd.c:260-261)
+                  |     |    - check_and_recreate_dead_workers (riverd.c:228-235)
+                  |     |      * monitor_worker_pool (worker_manager.c:170-218)
+                  |     |        - waitpid(-1, &status, WNOHANG) para limpiar zombies
+                  |     |        - check_worker_status (worker_manager.c:148-168)
+                  |     |          * kill(worker->process_id, 0) para verificar si está vivo
+                  |     |
+                  |     | B. Aceptar conexión de cliente (riverd.c:266-284)
+                  |     |    - accept() con timeout de 1 segundo
+                  |     |
+                  |     | C. Registrar conexión con control de recursos (riverd.c:289-296)
+                  |     |    - register_connection (resource_control.c:76-130)
+                  |     |      * Verificar límite g_max_connections
+                  |     |      * Verificar límite g_connections_per_ip
+                  |     |
+                  |     | D. Establecer timeout de socket (riverd.c:301-304)
+                  |     |
+                  |     | E. Recibir solicitud HTTP (riverd.c:306-381)
+                  |     |    - recv() en fragmentos hasta que los headers estén completos (\r\n\r\n)
+                  |     |    - Validar formato de solicitud HTTP
+                  |     |    - Verificar Content-Length contra g_max_request_size
+                  |     |
+                  |     | F. Validar solicitud (riverd.c:383-405)
+                  |     |    - is_valid_http_request()
+                  |     |
+                  |     | G. Parsear línea de solicitud (riverd.c:407-432)
+                  |     |    - Extraer método, URI, versión
+                  |     |
+                  |     | H. Seleccionar worker (riverd.c:468-475)
+                  |     |    - select_next_worker_info (worker_selector.c:27-48)
+                  |     |      * Algoritmo round-robin a través de workers activos
+                  |     |
+                  |     | I. Adaptar solicitud para worker (riverd.c:477-485)
+                  |     |
+                  |     | J. Comunicarse con worker (riverd.c:487-531)
+                  |     |    - communicate_with_worker_dynamic (communication_layer.c:195-217)
+                  |     |      * send_request_to_worker (communication_layer.c:71-105)
+                  |     |        - send() a través de socket Unix
+                  |     |      * receive_response_from_worker_dynamic (communication_layer.c:219-352)
+                  |     |        - recv() en fragmentos al buffer dinámico
+                  |     |        - Manejar respuestas fragmentadas, Content-Length
+                  |     |
+                  |     | K. Manejar errores de comunicación (riverd.c:514-527)
+                  |     |    - Marcar worker como inactivo
+                  |     |    - Esperar proceso zombie
+                  |     |    - Recrear worker: check_and_recreate_dead_workers
+                  |     |    - Enviar error 503 al cliente
+                  |     |
+                  |     | L. Adaptar respuesta para cliente (riverd.c:529-554)
+                  |     |    - adapt_response_for_client()
+                  |     |
+                  |     | M. Enviar respuesta al cliente (riverd.c:556-562)
+                  |     |    - send_response_to_client_by_protocol()
+                  |     |
+                  |     | N. Limpiar recursos (riverd.c:564-584)
+                  |     |    - liberar buffers y respuesta dinámica
+                  |     |
+                  |     | O. Cerrar socket de cliente y anular registro de conexión (riverd.c:586-588)
+                  |     |    - close(client_socket)
+                  |     |    - unregister_connection (resource_control.c:132-157)
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|              PROCESOS WORKER              |
+|         (creados mediante spawn_worker_process)|
+|                                           |
++-----------------|-------------------------+
+                  |
+                  | Proceso hijo PID (worker_manager.c:241-271)
+                  | - Recibe descriptor de socket del servidor como argumento de línea de comandos
+                  | - Ejecuta g_binary_path (normalmente PHP) con:
+                  |   * g_worker_path (por ejemplo, "simple_php_worker.php")
+                  |   * socket_fd para comunicación con el maestro
+                  |
+                  |
++-----------------v-------------------------+
+|                                           |
+|        SISTEMA DE COMUNICACIÓN            |
+|    (communication_layer.c & .h)           |
+|                                           |
++-------------------------------------------+
+|                                           |
+|  Solicitud:                               |
+|  servidor maestro -> proceso worker       |
+|  - función send() a través de socket Unix |
+|                                           |
+|  Respuesta:                               |
+|  proceso worker -> servidor maestro       |
+|  - función recv() a través de socket Unix |
+|  - Asignación dinámica de buffer para respuesta |
+|  - Soporte para codificación fragmentada  |
+|  - Soporte para Content-Length            |
+|                                           |
++-------------------------------------------+
