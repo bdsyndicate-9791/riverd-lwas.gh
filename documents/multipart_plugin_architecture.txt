@@ -1,0 +1,124 @@
+Arquitectura del Plugin de Gestión de Subida de Archivos y Multipart para RiverD
+=================================================================================
+
+1. OBJETIVO
+-----------
+Implementar un plugin para RiverD que se encargue exclusivamente de gestionar la subida de archivos y datos multipart, con manejo de archivos temporales y TTL para su eliminación.
+
+2. REQUISITOS FUNCIONALES
+------------------------
+- Gestionar exclusivamente subida de archivos y datos multipart
+- Activar el plugin por defecto
+- Almacenar archivos como temporales con TTL definido
+- Implementar un scheduler para eliminar archivos temporales según TTL
+- Ejecutar antes del ciclo de vida de los workers
+- Definir valores por defecto para sus parámetros
+- Permitir sobrescritura de parámetros desde archivo .ini
+- Seguir principios de separación de responsabilidades
+- Registrar logs en cada etapa para niveles debug e info
+- Pasar información de archivos subidos al worker mediante headers HTTP
+- Eliminar archivos temporales al finalizar el worker
+
+3. COMPONENTES PRINCIPALES
+------------------------
+3.1 Plugin de Gestión de Multipart (multipart_plugin.c/.h)
+- Implementa la interfaz estándar de plugin
+- Gestiona la subida de archivos multipart
+- Maneja la creación de archivos temporales
+- Administra el TTL y eliminación de archivos
+
+3.2 Gestor de Archivos Temporales (temp_file_manager.c/.h)
+- Crea archivos temporales con nombres seguros
+- Registra metadatos de archivos (ruta, tamaño, TTL, etc.)
+- Implementa el scheduler para eliminación automática
+- Proporciona API para eliminación manual de archivos
+
+3.3 Parser de Multipart (multipart_parser.c/.h)
+- Extrae información de requests multipart
+- Procesa cada parte del multipart
+- Valida tipos de contenido y tamaños
+- Extrae metadatos de archivos
+
+4. CONFIGURACIÓN
+---------------
+4.1 Parámetros por defecto:
+- upload_enabled=true (habilitar/deshabilitar subida)
+- temp_dir="/tmp/riverd_uploads" (directorio para archivos temporales)
+- max_file_size=10485760 (10MB en bytes)
+- max_request_size=52428800 (50MB en bytes)
+- ttl_seconds=3600 (TTL de 1 hora)
+- cleanup_interval=300 (intervalo de limpieza cada 5 minutos)
+
+4.2 Archivo de configuración (server_config.ini):
+[uploads]
+enabled=true
+temp_dir=/tmp/riverd_uploads
+max_file_size=10485760
+max_request_size=52428800
+ttl_seconds=3600
+cleanup_interval=300
+
+5. FLUJO DE EJECUCIÓN
+--------------------
+5.1 Inicialización del plugin:
+- Leer configuración desde archivo .ini o usar valores por defecto
+- Crear directorio temporal si no existe
+- Iniciar scheduler para limpieza automática
+- Registrar el plugin con el sistema
+
+5.2 Procesamiento de solicitud:
+- Detectar si la solicitud es multipart
+- Si es multipart, parsear y procesar archivos
+- Crear archivos temporales con TTL
+- Agregar información de archivos a headers HTTP
+- Continuar con el flujo normal de solicitud
+
+5.3 Procesamiento de respuesta:
+- Eliminar archivos temporales asociados a la solicitud
+- Actualizar estado del sistema
+
+6. INTERFAZ CON WORKERS
+---------------------
+- Los archivos subidos se envían al worker como headers HTTP adicionales
+- Formato: X-File-Upload-[NombreArchivo]: {path: "/ruta/temporal", size: "tamaño", ttl: "tiempo_vencimiento"}
+- El worker puede acceder a los archivos temporales durante su ejecución
+
+7. SCHEDULER DE LIMPIEZA
+-----------------------
+- Hilo separado que se ejecuta cada cleanup_interval segundos
+- Revisa los metadatos de los archivos temporales
+- Elimina archivos cuyo TTL haya expirado
+- Verifica que no estén en uso antes de eliminarlos
+
+8. ESTRUCTURAS DE DATOS
+----------------------
+typedef struct {
+    char* filename;
+    char* temp_path;
+    size_t size;
+    time_t created_time;
+    time_t ttl_time;
+    int in_use;  // Bandera para saber si está siendo usado
+} temp_file_info_t;
+
+typedef struct {
+    temp_file_info_t* files;
+    int count;
+    int capacity;
+    pthread_mutex_t mutex;
+} temp_file_store_t;
+
+9. REGISTRO DE LOGS
+------------------
+- Todos los eventos importantes deben registrarse
+- Nivel DEBUG: Parseo de multipart, creación de archivos temporales, etc.
+- Nivel INFO: Subida exitosa de archivos, limpieza de archivos expirados
+- Nivel ERROR: Errores de procesamiento, permisos, etc.
+
+10. SEGURIDAD
+------------
+- Validar rutas para prevenir directory traversal
+- Limitar tamaño de archivos y requests
+- Usar nombres de archivos seguros y únicos
+- Verificar tipos MIME si es aplicable
+- Controlar concurrencia con mutexes
