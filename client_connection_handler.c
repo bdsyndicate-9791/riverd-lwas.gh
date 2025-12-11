@@ -122,29 +122,6 @@ int process_client_request(connection_context_t* context) {
                         return -1;
                     }
 
-                    // Verificar si es una solicitud multipart
-                    if (strcasestr_public(request_buffer, "Content-Type: multipart/form-data") ||
-                        strcasestr_public(request_buffer, "Content-Type:multipart/form-data") ||
-                        strcasestr_public(request_buffer, "content-type: multipart/form-data") ||
-                        strcasestr_public(request_buffer, "content-type:multipart/form-data")) {
-
-                        // Para solicitudes multipart, validar Content-Length contra límites de archivo
-                        if (content_length > (int)g_max_request_size) {
-                            if (g_logging_enabled) {
-                                write_log(2, "Solicitud multipart rechazada - tamaño excede límite: %d > %zu",
-                                         content_length, g_max_request_size);
-                            }
-                            size_t error_response_len;
-                            char* error_response = create_error_response_for_protocol(1, 413, &error_response_len);
-                            if (error_response) {
-                                send(context->client_socket, error_response, error_response_len, 0);
-                                free(error_response);
-                            }
-                            close(context->client_socket);
-                            unregister_connection(context->client_ip);
-                            return -1;
-                        }
-                    }
 
                     // Si ya tenemos todos los datos esperados para el cuerpo
                     if ((size_t)total_bytes >= headers_size + content_length) {

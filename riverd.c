@@ -18,7 +18,6 @@
 #include "protocol_selector.h"
 #include "plugin_manager.h"
 #include "http2_plugin.h"
-#include "multipart_plugin.h"
 #include "communication_layer.h"
 #include "worker_manager.h"
 #include "worker_selector.h"
@@ -560,24 +559,6 @@ void* handle_connections(void* arg) {
             continue;
         }
 
-        // Procesar solicitud multipart antes de enviarla al worker
-        char* processed_request = NULL;
-        int multipart_processed = 0;
-
-        // Comprobar si es una solicitud multipart para procesarla
-        if (strcasestr_public(request_buffer, "Content-Type: multipart/") ||
-            strcasestr_public(request_buffer, "Content-Type:multipart/")) {
-            if (g_logging_enabled) {
-                write_log(1, "Multipart: Detectada solicitud multipart para procesar");
-            }
-
-            // Procesar la solicitud multipart
-            if (multipart_plugin_process_request((void*)request_buffer, (void**)&processed_request) == 0) {
-                multipart_processed = 1;
-                // La solicitud procesada ya contiene los headers adicionales de archivos subidos
-            }
-        }
-
         // Adaptar la solicitud para el worker (si es necesario)
         char* adapted_request = adapt_request_for_worker(http_request);
         if (!adapted_request) {
@@ -585,10 +566,6 @@ void* handle_connections(void* arg) {
                 write_log(3, "Error al adaptar la solicitud para el worker");
             }
             free_protocol_router_request(http_request);
-            // Limpiar archivos temporales si se procesó multipart
-            if (multipart_processed) {
-                cleanup_request_temp_files();
-            }
             close(client_socket);
             // Desregistrar la conexión ya que fue rechazada
             unregister_connection(client_ip);
@@ -602,11 +579,6 @@ void* handle_connections(void* arg) {
         // Enviar solicitud con control de errores
         char* request_to_send = adapted_request;
         size_t request_len = strlen(adapted_request);
-
-        if (multipart_processed && processed_request) {
-            request_to_send = processed_request;
-            request_len = strlen(processed_request);
-        }
 
         communication_result_t comm_result = communicate_with_worker_dynamic(
             worker->socket_fd,
@@ -704,9 +676,6 @@ void* handle_connections(void* arg) {
 
         // Liberar recursos
         free(adapted_request);
-        if (processed_request) {
-            free(processed_request);
-        }
         free_protocol_router_request(http_request);
         free_communication_result(&comm_result);
 
@@ -718,13 +687,6 @@ void* handle_connections(void* arg) {
             dynamic_response_buffer.capacity = 0;
         }
 
-        // Limpiar archivos temporales multipart después de completar la solicitud
-        if (multipart_processed) {
-            cleanup_request_temp_files();
-            if (g_logging_enabled) {
-                write_log(0, "Multipart: Archivos temporales limpiados después de procesar solicitud");
-            }
-        }
 
         close(client_socket);
         // Desregistrar la conexión al finalizar
@@ -811,8 +773,14 @@ int main(int argc, char *argv[]) {
     // Registrar el plugin de HTTP/2
     register_http2_plugin(&g_server_interface);
 
-    // Registrar el plugin de multipart
-    register_multipart_plugin(&g_server_interface);
+
+    // Inicializar todos los plugins registrados
+    // Inicializar todos los plugins registrados
+    int initialized_plugins = initialize_all_plugins();
+    if (g_logging_enabled) {
+        write_log(1, "Plugins inicializados: %d", initialized_plugins);
+    }
+    
 
     // Registrar inicio del servidor
     if (g_logging_enabled) {
