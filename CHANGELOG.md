@@ -35,6 +35,7 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
   - Corrección del problema donde las solicitudes multipart con cuerpo grande se truncaban prematuramente
   - Asegurar que los workers reciben solicitudes completas con información de archivos subidos
   - Solución definitiva al problema de headers X-File-Upload que no llegaban correctamente al worker
+  - Corrección del problema de inserción de headers en la posición incorrecta (antes/después de `\r\n\r\n`)
 
 ### Security
 - Implementación de validación de rutas seguras para directorios de uploads
@@ -42,6 +43,15 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Validación de tamaño de archivos y solicitudes multipart
 - Uso de nombres de archivo temporales seguros y únicos
 - Control de permisos de archivos y directorios temporales
+
+### Technical Improvements
+- **Auditoría completa del flujo de comunicación**: Se ha realizado una auditoría completa del flujo desde `main()` hasta que el worker retorna respuesta
+  - Confirmación de que `request_to_send` contiene correctamente los headers X-File-Upload-{n} cuando hay archivos subidos
+  - Garantía de que los headers se insertan en la sección de headers, no en el cuerpo multipart
+  - Verificación de que el plugin procesa correctamente la solicitud y devuelve la versión modificada
+  - Verificación de que el socket de comunicación con el worker opera correctamente
+  - Confirmación de que el directorio temporal se crea con permisos adecuados (rwx para owner, rx para group y otros)
+  - Implementación de sistema de logging detallado para seguimiento del procesamiento
 
 ## [Versión without-multipart.1.0.4] - 2025-12-09
 

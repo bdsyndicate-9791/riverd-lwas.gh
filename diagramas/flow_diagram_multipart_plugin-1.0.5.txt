@@ -1,0 +1,317 @@
+riverd version 1.0.5 
+
+DIAGRAMA DE FLUJO COMPLETO DEL SERVIDOR RIVERD LWAS - DESDE MAIN() HASTA RESPUESTA DEL WORKER
+
++-----------------------------------------------------------------------------------------------------------------------+
+|                                                MAIN()                                                                 |
+| File: riverd.c                                                                                                        |
+| Line: ~960                                                                                                            |
+| Func: main()                                                                                                          |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 1. Inicialización del servidor
+                 | - Parsea argumentos de línea de comandos
+                 | - Lee archivo de configuración (server_config.ini)
+                 | - Inicializa variables globales: g_configured_port, g_worker_path, etc.
+                 | - Configura logging con configuración leída
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                            INIT_LOGGING()                                                             |
+| File: logging.c                                                                                                       |
+| Line: ~30                                                                                                             |
+| Func: init_logging()                                                                                                  |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 2. Inicializa sistema de logging
+                 | - Lee nivel de logging desde archivo de configuración
+                 | - Abre archivo de log si está configurado
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                       INIT_RESOURCE_CONTROL()                                                         |
+| File: resource_control.c                                                                                              |
+| Line: ~40                                                                                                             |
+| Func: init_resource_control()                                                                                         |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 3. Inicializa sistema de control de recursos
+                 | - Lectura de límites desde configuración (max_connections, connections_per_ip, etc.)
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                    INITIALIZE_PROTOCOL_SYSTEM()                                                       |
+| File: protocol_selector.c                                                                                             |
+| Line: ~35                                                                                                             |
+| Func: initialize_protocol_system()                                                                                    |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 4. Inicializa sistema de protocolos
+                 | - Registra protocolos HTTP/1.1 y HTTP/2 si está disponible
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                    INIT_PLUGIN_SYSTEM()                                                               |
+| File: plugin_manager.c                                                                                                |
+| Line: ~50                                                                                                             |
+| Func: init_plugin_system()                                                                                            |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 5. Inicializa sistema de plugins
+                 | - Inicializa estructura de administración de plugins
+                 | - Crea arrays y estructuras para registro de plugins
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                REGISTER_MULTIPART_PLUGIN()                                                            |
+| File: riverd.c                                                                                                        |
+| Line: ~975                                                                                                            |
+| Func: register_multipart_plugin()                                                                                     |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 6. Registra el plugin multipart (debe registrarse primero)
+                 | - Llama a register_multipart_plugin(&g_server_interface)
+                 | - El plugin se registra con alta prioridad para procesamiento temprano
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                REGISTER_HTTP2_PLUGIN()                                                                |
+| File: riverd.c                                                                                                        |
+| Line: ~978                                                                                                            |
+| Func: register_http2_plugin()                                                                                         |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 7. Registra el plugin HTTP/2
+                 | - Llama a register_http2_plugin(&g_server_interface)
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                 INITIALIZE_ALL_PLUGINS()                                                              |
+| File: plugin_manager.c                                                                                                |
+| Line: ~200                                                                                                            |
+| Func: initialize_all_plugins()                                                                                        |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 8. Inicializa todos los plugins registrados
+                 | - Llama a la función init() de cada plugin registrado
+                 | - multipart_plugin_init() inicializa sistema de almacenamiento temporal
+                 | - multipart_plugin_init()lee configuración [uploads] desde archivo INI
+                 | - multipart_plugin_init()crea directorio temporal si no existe
+                 | - multipart_plugin_init()inicia scheduler de limpieza automática
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                    INIT_SERVER()                                                                      |
+| File: riverd.c                                                                                                        |
+| Line: ~125                                                                                                            |
+| Func: init_server()                                                                                                   |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 9. Inicializa estructura app_server_t
+                 | - Crea socket del servidor
+                 | - Inicializa pool de workers (pero no crea workers aún)
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                                   START_SERVER()                                                                      |
+| File: riverd.c                                                                                                        |
+| Line: ~210                                                                                                            |
+| Func: start_server()                                                                                                   |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 10. Inicia servidor
+                 | - Crea socket de escucha en puerto configurado
+                 | - Configura handlers de señales
+                 | - Inicia bucle principal de manejo de conexiones
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                              HANDLE_CONNECTIONS()                                                                     |
+| File: riverd.c                                                                                                        |
+| Line: ~250                                                                                                            |
+| Func: handle_connections()                                                                                             |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 11. Bucle principal de aceptación de conexiones
+                 | - Acepta conexiones entrantes
+                 | - Verifica límites de conexión por IP
+                 | - Crea contexto de conexión
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                           ACCEPT(CONNECTION) -> client_socket                                                         |
+| File: riverd.c                                                                                                        |
+| Line: ~500                                                                                                            |
+| Func: accept()                                                                                                        |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 12. Acepta conexión del cliente
+                 | - Recibe solicitud HTTP de cliente
+                 | - Verifica límites de conexión
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                         RECEIVE HTTP REQUEST FROM CLIENT                                                              |
+| File: riverd.c                                                                                                        |
+| Line: ~520                                                                                                            |
+| Func: recv() in loop until \r\n\r\n or Content-Length reached                                                        |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 13. Recibe solicitud HTTP completa
+                 | - Lee headers y cuerpo según Content-Length
+                 | - Asegura recepción completa incluso con solicitudes multipart grandes
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                    CREATE_HTTP_REQUEST()                                                                              |
+| File: protocol_router.c                                                                                               |
+| Line: ~100                                                                                                            |
+| Func: create_http_request()                                                                                            |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 14. Crea representación estructurada de la solicitud HTTP
+                 | - Parsea solicitud HTTP recibida
+                 | - Extrae método, URI, versión, headers
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                   ADAPT_REQUEST_FOR_WORKER()                                                                           |
+| File: protocol_router.c                                                                                               |
+| Line: ~200                                                                                                            |
+| Func: adapt_request_for_worker()                                                                                       |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 15. Adapta solicitud para formato de worker
+                 | - Convierte solicitud HTTP a formato para worker
+                 | - Retorna cadena con solicitud completa (headers + body)
+                 | - Variable: char* adapted_request
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                  CHECK IF REQUEST IS MULTIPART                                                                        |
+| File: riverd.c                                                                                                        |
+| Line: ~575                                                                                                            |
+| Condition: multipart_plugin.process_request != NULL                                                                   |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | YES (16a)                                    | NO (16b)
+                 |                                              |
+                 v                                              v
++-----------------------+                             +-----------------------+
+|                       |                             |                       |
+| CALL MULTIPART PLUGIN |                             | SKIP MULTIPART        |
+| File: riverd.c        |                             | File: riverd.c        |
+| Line: ~577            |                             | Line: ~577            |
+| Func: multipart_plugin|                             | Use adapted_request   |
+| .process_request()    |                             | directly            |
+| Input: adapted_request|                             |                       |
++-----------------------+                             +-----------------------+
+                 |                                              |
+                 | 17. Process multipart request                  |
+                 | - Parsea Content-Type: multipart/form-data    |
+                 | - Extrae boundary para separar partes         |
+                 | - Para cada parte: extrae filename, content_type |
+                 | - Guarda archivos temporales en directorio     |
+                 | - Genera headers X-File-Upload-{n} con info   |
+                 | - Crea nueva solicitud:                       |
+                 |   * Headers originales + nuevos headers       |
+                 |   * Separador \r\n\r\n                        |
+                 |   * Body original multipart                   |
+                 | - Variable: char* plugin_processed_request    |
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                          RESULTADO DEL PLUGIN MULTIPART                                                               |
+| File: multipart_plugin.c                                                                                              |
+| Line: ~860                                                                                                            |
+| Return: plugin_processed_request si hay archivos subidos, NULL si no hay archivos subidos                             |
++----------------+------------------------------------------------------------------------------------------------------+
+                 | YES (hay archivos)                           | NO (no hay archivos multipart)
+                 |                                              |
+                 v                                              v
++-----------------------+                             +-----------------------+
+|                       |                             |                       |
+| USE PROCESSED REQUEST |                             | USE ORIGINAL REQUEST  |
+| Variable:             |                             | Variable:             |
+| request_to_send =     |                             | request_to_send =     |
+| plugin_processed_     |                             | adapted_request       |
+| request               |                             |                       |
++-----------------------+                             +-----------------------+
+                 |                                              |
+                 | (18) Final request_to_send contains:         |
+                 | - Headers originales                        |
+                 | - Headers X-File-Upload-{n} (si hay archivos)|
+                 | - Separador \r\n\r\n                        |
+                 | - Body original multipart                   |
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                    SELECT_NEXT_WORKER()                                                                               |
+| File: worker_selector.c                                                                                               |
+| Line: ~27                                                                                                             |
+| Func: select_next_worker()                                                                                            |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 19. Selecciona worker disponible del pool
+                 | - Usa algoritmo round-robin
+                 | - Verifica que worker esté activo
+                 | - Retorna índice del worker seleccionado
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|              COMMUNICATE_WITH_WORKER_DYNAMIC()                                                                        |
+| File: communication_layer.c                                                                                           |
+| Line: ~200                                                                                                            |
+| Func: communicate_with_worker_dynamic()                                                                               |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 20. Comunicación con worker
+                 | - Envía request_to_send (posiblemente con headers X-File-Upload) al worker
+                 | - Recibe respuesta del worker
+                 | - Funciones específicas:
+                 |   * send_request_to_worker_dynamic() - Envía solicitud
+                 |   * receive_response_from_worker_dynamic() - Recibe respuesta
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                           WORKER PROCESSING                                                                           |
+| File: worker process (PHP script)                                                                                     |
+| Func: Recibe solicitud completa con headers X-File-Upload-{n} si existen archivos subidos                            |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 21. Procesamiento en worker
+                 | - Recibe solicitud con:
+                 |   * Headers originales HTTP
+                 |   * Headers X-File-Upload-{n} con info de archivos: {"filename":"...","path":"...","size":...,"content_type":"...","ttl":...}
+                 | - Parsea headers y extrae información de archivos subidos
+                 | - Procesa solicitud como desee el desarrollador
+                 | - Devuelve respuesta HTTP al servidor master
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                    RECEIVE RESPONSE FROM WORKER                                                                       |
+| File: communication_layer.c                                                                                           |
+| Line: ~300                                                                                                            |
+| Func: receive_response_from_worker_dynamic()                                                                           |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 22. Recibe respuesta del worker
+                 | - Lee respuesta completa desde socket del worker
+                 | - Almacena en dynamic_buffer_t
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                ADAPT_RESPONSE_FOR_CLIENT()                                                                            |
+| File: protocol_router.c                                                                                               |
+| Line: ~350                                                                                                            |
+| Func: adapt_response_for_client()                                                                                     |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 23. Adapta respuesta para cliente
+                 | - Convierte respuesta del worker al protocolo HTTP apropiado
+                 | - Formatea respuesta para cliente HTTP
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                   SEND_RESPONSE_TO_CLIENT()                                                                           |
+| File: protocol_router.c                                                                                               |
+| Line: ~400                                                                                                            |
+| Func: send_response_to_client()                                                                                        |
++----------------+------------------------------------------------------------------------------------------------------+
+                 |
+                 | 24. Envía respuesta al cliente HTTP
+                 | - Escribe respuesta HTTP al socket del cliente
+                 | - Cierra conexión con cliente
+                 v
++-----------------------------------------------------------------------------------------------------------------------+
+|                              RESPONSE SENT TO CLIENT AND CONNECTION CLOSED                                            |
++-----------------------------------------------------------------------------------------------------------------------+
+
+RESUMEN DE FLUJO MULTIPART:
+1. Solicitud HTTP llega al servidor
+2. Se adapta para worker (adapted_request)
+3. Plugin multipart procesa adapted_request si detecta Content-Type: multipart/form-data
+4. Plugin guarda archivos en directorio temporal
+5. Plugin genera headers X-File-Upload-{n} con info de archivos
+6. Plugin crea nueva solicitud (plugin_processed_request) con headers adicionales
+7. Variable request_to_send se define como plugin_processed_request (si hay archivos) o adapted_request (si no hay archivos)
+8. request_to_send (con headers X-File-Upload si hay archivos) se envía al worker
+9. Worker recibe solicitud completa con headers X-File-Upload-{n} si existen archivos

@@ -1044,6 +1044,15 @@ int process_multipart_data(const char* request_data, char** processed_request) {
 
     size_t offset = headers_only_length;
 
+    // Comprobar si los headers originales no terminan con \r\n y añadirlo si es necesario
+    char* headers_ptr = *processed_request;
+    if (headers_only_length >= 2 &&
+        !(headers_ptr[offset-2] == '\r' && headers_ptr[offset-1] == '\n')) {
+        // Si los headers originales no terminan con \r\n, agregarlo para separar correctamente nuevos headers
+        memcpy(*processed_request + offset, "\r\n", 2);
+        offset += 2;
+    }
+
     // Añadir los headers adicionales
     if (headers_len > 0) {
         memcpy(*processed_request + offset, extra_headers, headers_len);  // Headers adicionales
