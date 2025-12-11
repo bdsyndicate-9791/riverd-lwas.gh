@@ -2,7 +2,7 @@
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
 
-## [Versión 1.0.5] - 2025-12-10
+## [Versión 1.0.5] - 2025-12-11
 
 ### Added
 - **Implementación completa del Plugin Multipart**: Se ha implementado un plugin completo para procesamiento de solicitudes multipart/form-data
@@ -36,6 +36,15 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
   - Asegurar que los workers reciben solicitudes completas con información de archivos subidos
   - Solución definitiva al problema de headers X-File-Upload que no llegaban correctamente al worker
   - Corrección del problema de inserción de headers en la posición incorrecta (antes/después de `\r\n\r\n`)
+- **Corrección de bucle infinito durante escaneos de nmap**: Se ha resuelto el problema donde el servidor entraba en bucle durante escaneos de red
+  - Sustitución de `continue` por `break` en el bucle de recepción de datos cuando ocurre un error
+  - Implementación de control de errores consecutivos para evitar consumo excesivo de CPU
+  - Agregada verificación adicional del estado del socket del worker antes de la comunicación
+  - Ajuste del tiempo de pausa durante detección de escaneo de 100ms a 500ms
+  - Implementación de timeouts variables según el estado de detección de escaneo
+  - Asegurada validación del socket del worker en ambos caminos de manejo de conexiones (`riverd.c` y `client_connection_handler.c`)
+  - Implementación de control de estado de workers para garantizar comunicación solo con workers válidamente creados
+  - Corrección del problema donde el servidor se colgaba y no volvía a recrear workers para conexiones válidas
 
 ### Security
 - Implementación de validación de rutas seguras para directorios de uploads
@@ -43,6 +52,7 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
 - Validación de tamaño de archivos y solicitudes multipart
 - Uso de nombres de archivo temporales seguros y únicos
 - Control de permisos de archivos y directorios temporales
+- Mejora en la protección contra ataques de escaneo de red que causaban bucles infinitos
 
 ### Technical Improvements
 - **Auditoría completa del flujo de comunicación**: Se ha realizado una auditoría completa del flujo desde `main()` hasta que el worker retorna respuesta
@@ -52,6 +62,10 @@ Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en e
   - Verificación de que el socket de comunicación con el worker opera correctamente
   - Confirmación de que el directorio temporal se crea con permisos adecuados (rwx para owner, rx para group y otros)
   - Implementación de sistema de logging detallado para seguimiento del procesamiento
+- **Mejoras en la gestión de workers**: Se ha mejorado el sistema de validación de workers activos
+  - Implementación de verificación adicional del socket del worker antes de la comunicación
+  - Validación de que los workers estén en estado funcional antes de enviar solicitudes
+  - Asegurado que solo se comuniquen con workers válidamente creados y funcionales
 
 ## [Versión without-multipart.1.0.4] - 2025-12-09
 

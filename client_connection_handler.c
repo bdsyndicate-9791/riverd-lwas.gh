@@ -289,6 +289,20 @@ int process_client_request(connection_context_t* context) {
         return -1;
     }
 
+    // Verificar adicionalmente que el socket del worker sea válido
+    if (worker->socket_fd <= 0) {
+        if (g_logging_enabled) {
+            write_log(2, "Socket del worker %d no válido (fd: %d)", worker_idx, worker->socket_fd);
+        }
+        // Marcar como inactivo y recrear si es necesario
+        worker->active = 0;
+        check_and_recreate_dead_workers(context->server);
+        free_protocol_router_request(http_request);
+        close(context->client_socket);
+        unregister_connection(context->client_ip);
+        return -1;
+    }
+
     // Adaptar la solicitud para el worker (si es necesario)
     char* adapted_request = adapt_request_for_worker(http_request);
     if (!adapted_request) {

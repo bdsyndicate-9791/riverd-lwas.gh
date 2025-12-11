@@ -19,6 +19,7 @@
 #include "plugin_manager.h"
 #include "http2_plugin.h"
 #include "multipart_plugin.h"
+#include <time.h>
 #include "communication_layer.h"
 #include "worker_manager.h"
 #include "worker_selector.h"
@@ -269,14 +270,39 @@ void* handle_connections(void* arg) {
         return NULL;
     }
 
+    // Variables para la detección de posibles escaneos de nmap
+    int consecutive_connection_errors = 0; // Contador de errores de conexión consecutivos
+    const int MAX_CONSECUTIVE_ERRORS = 10; // Límite antes de aplicar una pausa
+    struct timespec error_delay = {0, 100000000L}; // 100ms de retraso en caso de error repetido
+    struct timespec scan_detection_delay = {0, 500000000L}; // 500ms de retraso para detección de escaneo
+    time_t last_error_time = 0; // Tiempo del último error para controlar la frecuencia
+    const int ERROR_WINDOW_SECONDS = 2; // Ventana de tiempo más amplia para contar errores
+
     while (g_running) {
         // Monitorear y recrear workers que hayan terminado
         monitor_workers(server);
 
+        // Si hay muchos errores consecutivos recientes, hacer una pausa antes de aceptar nuevas conexiones
+        time_t current_time = time(NULL);
+        if (consecutive_connection_errors >= MAX_CONSECUTIVE_ERRORS &&
+            (current_time - last_error_time) < ERROR_WINDOW_SECONDS) {
+            if (g_logging_enabled) {
+                write_log(2, "Demasiados errores de conexión recientes, aplicando pausa de aceptación de conexiones");
+            }
+            nanosleep(&scan_detection_delay, NULL); // Mayor pausa durante detección de escaneo
+            continue; // Saltar la aceptación de nuevas conexiones por ahora
+        }
+
         // Usar accept con timeout para permitir verificación regular de workers
         struct timeval timeout;
-        timeout.tv_sec = 1;  // Timeout de 1 segundo
-        timeout.tv_usec = 0;
+        // Si se detecta un escaneo activo, usar un timeout más corto para evitar bloqueo prolongado
+        if (consecutive_connection_errors >= MAX_CONSECUTIVE_ERRORS) {
+            timeout.tv_sec = 0;  // Sin segundos de timeout
+            timeout.tv_usec = 100000; // 100ms de timeout
+        } else {
+            timeout.tv_sec = 1;  // Timeout normal de 1 segundo
+            timeout.tv_usec = 0;
+        }
 
         setsockopt(server->server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 
@@ -341,13 +367,35 @@ void* handle_connections(void* arg) {
 
             if (current_read <= 0) {
                 if (g_logging_enabled) {
-                    write_log(2, "Error al recibir datos del cliente: %s", strerror(errno));
+                    if (current_read < 0) {
+                        write_log(2, "Error al recibir datos del cliente: %s", strerror(errno));
+                    } else {
+                        // Conexión cerrada por el cliente (probablemente escaneo)
+                        write_log(2, "Conexión cerrada por el cliente antes de completar la solicitud");
+                    }
                 }
                 close(client_socket);
                 // Desregistrar la conexión ya que fue rechazada
                 unregister_connection(client_ip);
-                continue;
+
+                // Incrementar contador de errores consecutivos
+                consecutive_connection_errors++;
+                // Actualizar el tiempo del último error
+                last_error_time = time(NULL);
+
+                // Si se excede el límite de errores consecutivos, hacer una pausa
+                if (consecutive_connection_errors >= MAX_CONSECUTIVE_ERRORS) {
+                    if (g_logging_enabled) {
+                        write_log(2, "Demasiados errores de conexión consecutivos, aplicando pausa para evitar consumo excesivo");
+                    }
+                    nanosleep(&error_delay, NULL); // Pausa para reducir uso de CPU
+                }
+
+                break; // Salir del bucle de recepción de datos, no seguir intentando leer
             }
+
+            // Si hubo bytes leídos, resetear el contador de errores consecutivos
+            consecutive_connection_errors = 0;
 
             total_bytes += current_read;
 
@@ -572,6 +620,21 @@ void* handle_connections(void* arg) {
             continue;
         }
 
+        // Verificar adicionalmente que el socket del worker sea válido
+        if (worker->socket_fd <= 0) {
+            if (g_logging_enabled) {
+                write_log(2, "Socket del worker %d no válido (fd: %d)", worker_idx, worker->socket_fd);
+            }
+            // Marcar como inactivo y recrear si es necesario
+            worker->active = 0;
+            check_and_recreate_dead_workers(server);
+            free_protocol_router_request(http_request);
+            close(client_socket);
+            // Desregistrar la conexión ya que fue rechazada
+            unregister_connection(client_ip);
+            continue;
+        }
+
         // Adaptar la solicitud para el worker (si es necesario)
         char* adapted_request = adapt_request_for_worker(http_request);
         if (!adapted_request) {
@@ -756,6 +819,10 @@ void* handle_connections(void* arg) {
             dynamic_response_buffer.capacity = 0;
         }
 
+        // Resetear contador de errores consecutivos en conexiones exitosas
+        consecutive_connection_errors = 0;
+        // Actualizar el tiempo del último error (ahora exitoso)
+        last_error_time = time(NULL);
 
         close(client_socket);
         // Desregistrar la conexión al finalizar
