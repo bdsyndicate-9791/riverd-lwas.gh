@@ -91,7 +91,6 @@ int process_client_request(connection_context_t* context) {
         if (total_bytes >= 4) {
             char *end_of_headers = strstr(request_buffer, "\r\n\r\n");
             if (end_of_headers != NULL) {
-                headers_complete = 1;
                 end_of_headers += 4; // Apuntar después de \r\n\r\n
                 size_t headers_size = end_of_headers - request_buffer;
 
@@ -144,8 +143,12 @@ int process_client_request(connection_context_t* context) {
                         unregister_connection(context->client_ip);
                         return -1;
                     }
+
+                    // Continuar recibiendo datos ya que hay Content-Length
+                    continue;
                 } else {
                     // Si no hay Content-Length, asumir que la primera línea es suficiente
+                    headers_complete = 1;
                     break;
                 }
             }

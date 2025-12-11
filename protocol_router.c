@@ -90,6 +90,11 @@ protocol_router_request_t* create_http_request(const char* raw_request, size_t r
         return NULL;
     }
 
+    if (g_logging_enabled && g_log_level == 0) {  // DEBUG
+        write_log(0, "Protocol Router: Creando solicitud con %zu bytes de datos", request_len);
+        write_log(0, "Protocol Router: Contenido completo recibido (%zu bytes): %.500s", request_len, raw_request);
+    }
+
     protocol_router_request_t* request = malloc(sizeof(protocol_router_request_t));
     if (!request) {
         if (g_logging_enabled) {
@@ -116,7 +121,7 @@ protocol_router_request_t* create_http_request(const char* raw_request, size_t r
     request->raw_data[request_len] = '\0';
 
     if (g_logging_enabled && g_log_level == 0) {  // DEBUG
-        write_log(0, "Protocol Router: Creando solicitud con %zu bytes de datos", request_len);
+        write_log(0, "Protocol Router: Copiados %zu bytes a estructura, contenido: %.500s", request_len, request->raw_data);
     }
 
     // Detectar el protocolo
@@ -151,18 +156,34 @@ void free_protocol_router_request(protocol_router_request_t* request) {
 
 char* adapt_request_for_worker(const protocol_router_request_t* request) {
     if (!request || !request->raw_data) {
+        if (g_logging_enabled) {
+            write_log(3, "Protocol Router: Parámetros inválidos para adaptar solicitud para worker");
+        }
         return NULL;
+    }
+
+    if (g_logging_enabled && g_log_level == 0) {  // DEBUG
+        write_log(0, "Protocol Router: Adaptando solicitud para worker - longitud: %zu bytes", request->length);
+        write_log(0, "Protocol Router: Contenido antes de adaptar: %.500s", request->raw_data);
     }
 
     // En este caso, simplemente copiar la solicitud ya que los workers
     // pueden manejar ambos protocolos
     char* adapted_request = malloc(request->length + 1);
     if (!adapted_request) {
+        if (g_logging_enabled) {
+            write_log(3, "Protocol Router: Error al asignar memoria para solicitud adaptada");
+        }
         return NULL;
     }
 
     memcpy(adapted_request, request->raw_data, request->length);
     adapted_request[request->length] = '\0';
+
+    if (g_logging_enabled && g_log_level == 0) {  // DEBUG
+        write_log(0, "Protocol Router: Solicitud adaptada creada, longitud: %zu bytes", strlen(adapted_request));
+        write_log(0, "Protocol Router: Contenido después de adaptar: %.500s", adapted_request);
+    }
 
     return adapted_request;
 }

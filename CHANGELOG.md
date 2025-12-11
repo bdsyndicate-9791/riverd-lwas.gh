@@ -2,6 +2,47 @@
 
 Todos los cambios notables en el proyecto `Riverd LWAS` serán documentados en este archivo.
 
+## [Versión 1.0.5] - 2025-12-10
+
+### Added
+- **Implementación completa del Plugin Multipart**: Se ha implementado un plugin completo para procesamiento de solicitudes multipart/form-data
+  - Nuevo archivo `multipart_plugin.h` con definición de interfaz del plugin
+  - Nuevo archivo `multipart_plugin.c` con implementación completa del procesamiento multipart
+  - Sistema de detección automática de solicitudes multipart
+  - Funcionalidad para parseo y extracción de archivos adjuntos
+  - Almacenamiento seguro de archivos en directorio temporal con nombres únicos
+  - Sistema de inyección de headers X-File-Upload-{n} con información de archivos subidos
+  - Integración completa con el sistema de plugins de RiverD
+  - Registro de archivos temporales con TTL (Time To Live)
+  - Sistema de limpieza automática de archivos temporales expirados
+  - Configuración completa mediante archivo INI con parámetros como temp_dir, max_file_size, etc.
+  - Opción para preservar o eliminar archivos temporales tras su procesamiento
+  - Sistema de logging detallado para seguimiento del procesamiento multipart
+  - Validación de seguridad incluyendo verificación de rutas seguras y límites de tamaño
+
+### Changed
+- **Arquitectura de plugins actualizada**: Se ha actualizado el sistema principal para soportar plugins con diferentes niveles de prioridad
+  - El plugin multipart se registra con alta prioridad para procesar solicitudes antes que otros plugins
+  - Actualización de `riverd.c` para integrar correctamente el plugin multipart en el flujo de solicitudes
+  - Modificación del flujo de manejo de conexiones para permitir procesamiento previo de solicitudes por plugins
+  - Actualización del archivo `Makefile` para incluir los nuevos módulos multipart
+  - Mejoras en la arquitectura para permitir inyección de headers por plugins
+
+### Fixed
+- **Corrección de recepción completa de solicitudes multipart**: Se ha corregido el problema de recepción incompleta de cuerpos multipart
+  - Actualización del bucle de recepción en `client_connection_handler.c` para recibir completamente solicitudes con Content-Length
+  - Ajuste de la lógica de recepción para continuar hasta recibir todos los bytes especificados en Content-Length
+  - Corrección del problema donde las solicitudes multipart con cuerpo grande se truncaban prematuramente
+  - Asegurar que los workers reciben solicitudes completas con información de archivos subidos
+  - Solución definitiva al problema de headers X-File-Upload que no llegaban correctamente al worker
+
+### Security
+- Implementación de validación de rutas seguras para directorios de uploads
+- Prevención de ataques de directory traversal en el manejo de archivos temporales
+- Validación de tamaño de archivos y solicitudes multipart
+- Uso de nombres de archivo temporales seguros y únicos
+- Control de permisos de archivos y directorios temporales
+
 ## [Versión without-multipart.1.0.4] - 2025-12-09
 
 ### Removed

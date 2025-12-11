@@ -48,6 +48,17 @@ int is_safe_path(const char* path) {
     return 1;  // Segura
 }
 
+// Función para convertir un string a minúsculas
+void str_to_lowercase(char* str) {
+    if (!str) return;
+
+    for (int i = 0; str[i] != '\0'; i++) {
+        if (str[i] >= 'A' && str[i] <= 'Z') {
+            str[i] = str[i] - 'A' + 'a';
+        }
+    }
+}
+
 // Función para obtener el número de núcleos del sistema
 int get_system_cores() {
     int nprocs = sysconf(_SC_NPROCESSORS_ONLN);

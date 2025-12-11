@@ -22,5 +22,6 @@ int is_safe_path(const char* path);
 int get_system_cores();
 int setup_signal_handlers();
 void* handle_connections(void* arg);
+void str_to_lowercase(char* str);
 
 #endif

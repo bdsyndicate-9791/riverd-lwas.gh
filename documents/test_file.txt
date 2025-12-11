@@ -1,0 +1,3 @@
+Este es un archivo de prueba para verificar que el worker multipart funciona correctamente.
+Contiene algunos datos de ejemplo para verificar que la subida de archivos esté funcionando.
+Fecha de creación: 2025-12-10

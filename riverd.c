@@ -18,6 +18,7 @@
 #include "protocol_selector.h"
 #include "plugin_manager.h"
 #include "http2_plugin.h"
+#include "multipart_plugin.h"
 #include "communication_layer.h"
 #include "worker_manager.h"
 #include "worker_selector.h"
@@ -354,7 +355,6 @@ void* handle_connections(void* arg) {
             if (total_bytes >= 4) {
                 char *end_of_headers = strstr(request_buffer, "\r\n\r\n");
                 if (end_of_headers != NULL) {
-                    headers_complete = 1;
                     end_of_headers += 4; // Apuntar después de \r\n\r\n
                     size_t headers_size = end_of_headers - request_buffer;
 
@@ -409,8 +409,12 @@ void* handle_connections(void* arg) {
                             unregister_connection(client_ip);
                             continue;
                         }
+
+                        // Continuar recibiendo datos ya que hay Content-Length
+                        continue;
                     } else {
                         // Si no hay Content-Length, asumir que la primera línea es suficiente
+                        headers_complete = 1;
                         break;
                     }
                 }
@@ -519,6 +523,11 @@ void* handle_connections(void* arg) {
             write_log(0, "Nueva conexión procesada desde %s", client_ip);
         }
 
+        if (g_logging_enabled && g_log_level == 0) {  // DEBUG
+            write_log(0, "RiverD: Recibidos %zu bytes en request_buffer", bytes_read);
+            write_log(0, "RiverD: Contenido de request_buffer: %.500s", request_buffer);
+        }
+
         // Crear representación estructurada de la solicitud HTTP para enrutamiento de protocolo
         protocol_router_request_t* http_request = create_http_request(request_buffer, bytes_read);
         if (!http_request) {
@@ -529,6 +538,10 @@ void* handle_connections(void* arg) {
             // Desregistrar la conexión ya que fue rechazada
             unregister_connection(client_ip);
             continue;
+        }
+
+        if (g_logging_enabled && g_log_level == 0) {  // DEBUG
+            write_log(0, "RiverD: HTTP request creado con longitud %zu bytes", http_request->length);
         }
 
         // Verificar activamente si hay workers muertos antes de seleccionar uno
@@ -572,13 +585,66 @@ void* handle_connections(void* arg) {
             continue;
         }
 
+        // Registrar contenido antes del procesamiento del plugin multipart
+        if (g_logging_enabled && g_log_level <= 0) {  // Solo en modo DEBUG
+            write_log(0, "ANTES plugin multipart - adapted_request (primeros 500 chars): %.500s", adapted_request);
+        }
+
+        // Procesar la solicitud con los plugins (el plugin multipart añadirá headers si es necesario)
+        char* plugin_processed_request = NULL;
+        if (multipart_plugin.process_request != NULL) {
+            void* result = NULL;
+            if (multipart_plugin.process_request((void*)adapted_request, &result) == 0 && result != NULL) {
+                // El plugin modificó la solicitud, usamos la versión modificada
+                plugin_processed_request = (char*)result;
+            }
+        }
+
+        // Usar la solicitud procesada por el plugin si está disponible
+        char* request_to_send = plugin_processed_request ? plugin_processed_request : adapted_request;
+        size_t request_len = strlen(request_to_send);
+
+        // Registrar contenido después del procesamiento del plugin multipart
+        if (g_logging_enabled && g_log_level <= 0) {  // Solo en modo DEBUG
+            write_log(0, "DESPUES plugin multipart - request_to_send (primeros 500 chars): %.500s", request_to_send);
+        }
+
+        // Auditar headers antes de enviar al worker
+        if (g_logging_enabled && g_log_level <= 0) {  // Solo en modo DEBUG
+            // Encontrar el final de los headers en la solicitud
+            char* headers_end = strstr(request_to_send, "\r\n\r\n");
+            if (headers_end) {
+                headers_end += 4; // Saltar \r\n\r\n
+                size_t headers_size = headers_end - request_to_send;
+                char* headers_section = malloc(headers_size + 1);
+                if (headers_section) {
+                    strncpy(headers_section, request_to_send, headers_size - 1);
+                    headers_section[headers_size - 1] = '\0';
+                    write_log(0, "AUDIT - Headers antes de enviar al worker: %s", headers_section);
+                    free(headers_section);
+                }
+            } else {
+                // Si no encontramos \r\n\r\n, intentar con el fin de línea simple
+                char* first_double_newline = strstr(request_to_send, "\n\n");
+                if (first_double_newline) {
+                    first_double_newline += 2;
+                    size_t headers_size = first_double_newline - request_to_send;
+                    char* headers_section = malloc(headers_size + 1);
+                    if (headers_section) {
+                        strncpy(headers_section, request_to_send, headers_size - 1);
+                        headers_section[headers_size - 1] = '\0';
+                        write_log(0, "AUDIT - Headers antes de enviar al worker (alternativo): %s", headers_section);
+                        free(headers_section);
+                    }
+                }
+            }
+        }
+
         // Usar la nueva capa de comunicación con buffer dinámico para enviar la solicitud y recibir la respuesta
         dynamic_buffer_t dynamic_response_buffer = {0}; // Inicializar el buffer dinámico
 
         // Antes de comunicar con el worker, verificar si es un worker recién reiniciado
         // Enviar solicitud con control de errores
-        char* request_to_send = adapted_request;
-        size_t request_len = strlen(adapted_request);
 
         communication_result_t comm_result = communicate_with_worker_dynamic(
             worker->socket_fd,
@@ -676,6 +742,9 @@ void* handle_connections(void* arg) {
 
         // Liberar recursos
         free(adapted_request);
+        if (plugin_processed_request) {
+            free(plugin_processed_request);
+        }
         free_protocol_router_request(http_request);
         free_communication_result(&comm_result);
 
@@ -769,6 +838,9 @@ int main(int argc, char *argv[]) {
 
     // Inicializar sistema de plugins
     init_plugin_system();
+
+    // Registrar el plugin de multipart (debe registrarse primero)
+    register_multipart_plugin(&g_server_interface);
 
     // Registrar el plugin de HTTP/2
     register_http2_plugin(&g_server_interface);

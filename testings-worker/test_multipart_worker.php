@@ -1,5 +1,6 @@
 <?php
 // Worker multipart para riverd - Comunicación mediante socket
+// Mostrar todos los headers recibidos
 
 // Recibir el descriptor de socket del worker (paso del socket de riverd)
 $socket_fd = $argv[1] ?? false;
@@ -31,10 +32,10 @@ while ($bytes_read < $read_limit) {
     if ($chunk === false || strlen($chunk) === 0) {
         break;
     }
-    
+
     $request_data .= $chunk;
     $bytes_read += strlen($chunk);
-    
+
     // Si ya leímos los headers (separados por \r\n\r\n), verificamos si es suficiente
     if (strpos($request_data, "\r\n\r\n") !== false) {
         break; // Asumimos que la solicitud se ha leído completamente
@@ -50,7 +51,7 @@ $parts = explode("\r\n\r\n", $request_data, 2);
 if (count($parts) == 2) {
     $headerSection = $parts[0];
     $body = $parts[1];
-    
+
     // Parsear los headers
     $headerLines = explode("\r\n", $headerSection);
     foreach ($headerLines as $line) {
@@ -77,6 +78,12 @@ if (count($parts) == 2) {
     }
 }
 
+// Mostrar todos los headers recibidos
+$allHeaders = [];
+foreach ($headers as $headerName => $headerValue) {
+    $allHeaders[$headerName] = $headerValue;
+}
+
 // Buscar información de archivos subidos en los headers
 $uploadedFiles = [];
 foreach ($headers as $headerName => $headerValue) {
@@ -85,7 +92,7 @@ foreach ($headers as $headerName => $headerValue) {
         $fileInfo = json_decode($headerValue, true);
         if ($fileInfo && is_array($fileInfo)) {
             $uploadedFiles['file_' . $fileNumber] = $fileInfo;
-            
+
             // Verificar si el archivo existe
             if (isset($fileInfo['path'])) {
                 $fileInfo['exists'] = file_exists($fileInfo['path']);
@@ -105,6 +112,7 @@ $response .= json_encode([
     'status' => 'success',
     'message' => 'Worker recibió solicitud multipart correctamente',
     'received_headers_count' => count($headers),
+    'all_received_headers' => $allHeaders,  // Mostrar todos los headers recibidos
     'uploaded_files' => $uploadedFiles,
     'has_uploaded_files' => !empty($uploadedFiles),
     'body_length' => strlen($body),
